@@ -26,6 +26,7 @@ coverage/
 
 # Local configuration, credentials, and runtime data
 /log-view-web.yaml
+/users.yaml
 .env
 .env.*
 !.env.example

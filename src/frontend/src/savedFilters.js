@@ -1,3 +1,5 @@
+import { apiFetch as fetch } from "./auth.js";
+
 export async function filterApi(path = "", options) {
   const response = await fetch(`/api/saved-filters${path}`, options);
   const payload = await response.json();

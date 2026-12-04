@@ -1,21 +1,109 @@
 from dataclasses import asdict
 from pathlib import Path
+import secrets
 from threading import Lock
 from uuid import uuid4
 
-from flask import Blueprint, current_app, jsonify, request, send_from_directory
+from flask import Blueprint, current_app, g, jsonify, request, send_from_directory
 
+from .auth import AuthenticationError, AuthStore, COOKIE_NAME, SESSION_SECONDS
 from .config import ConfigurationError, LogLocation
 from .file_sources import FileUnavailableError, is_live_file, list_files, log_family, resolve_file, valid_filename
 from .log_reader import LogView, read_log_file, read_log_path, validate_line_buffer_size
 from .log_parser import parser_definition, parse_log_line
 from .settings import FileIdentity, FileSettings, SettingsError, SettingsStore
 from .saved_filters import validate_tree
+from .passwords import MAX_PASSWORD_LENGTH, verify_password
 
 
 api = Blueprint("api", __name__)
 _current_view: LogView | None = None
 _view_lock = Lock()
+
+
+def _auth() -> AuthStore:
+    return current_app.extensions["auth_store"]
+
+
+@api.app_errorhandler(AuthenticationError)
+def authentication_error(error: AuthenticationError):
+    current_app.logger.error("Authentication operation failed", exc_info=True)
+    return jsonify({"error": "Authentication is unavailable. Please retry later."}), 503
+
+
+@api.before_app_request
+def require_authentication():
+    # Only the static login shell and authentication bootstrap are public.
+    if request.endpoint in {"static", "api.index"} and request.method in {"GET", "HEAD"}:
+        return None
+    g.login = _auth().get(request.cookies.get(COOKIE_NAME))
+    public = request.endpoint in {"api.auth_session", "api.login"}
+    if not public and (g.login is None or g.login.username is None):
+        return jsonify({"error": "Authentication required."}), 401
+    if request.method not in {"GET", "HEAD", "OPTIONS"}:
+        csrf = request.headers.get("X-CSRF-Token", "")
+        if g.login is None or not secrets.compare_digest(csrf.encode("utf-8"), g.login.csrf_token.encode("ascii")):
+            return jsonify({"error": "Invalid CSRF token. Reload and try again."}), 403
+    return None
+
+
+@api.after_app_request
+def authentication_headers(response):
+    response.headers["Cache-Control"] = "no-store"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "same-origin"
+    response.headers["X-Frame-Options"] = "DENY"
+    return response
+
+
+def _session_response(username: str | None, encoded: str | None = None):
+    token, login_session = _auth().create(username, request.cookies.get(COOKIE_NAME), encoded=encoded)
+    response = jsonify({"username": username, "csrf_token": login_session.csrf_token})
+    response.set_cookie(
+        COOKIE_NAME, token, httponly=True, secure=current_app.config["AUTH_COOKIE_SECURE"],
+        samesite="Lax", max_age=SESSION_SECONDS if username is not None else 600, path="/",
+    )
+    return response
+
+
+@api.get("/api/auth/session")
+def auth_session():
+    if g.login is None:
+        return _session_response(None)
+    return jsonify({"username": g.login.username, "csrf_token": g.login.csrf_token})
+
+
+@api.post("/api/auth/login")
+def login():
+    request.max_content_length = 32 * 1024
+    if not _auth().allow_login(request.remote_addr or "unknown"):
+        response = jsonify({"error": "Too many login attempts. Try again in one minute."})
+        response.headers["Retry-After"] = "60"
+        return response, 429
+    payload = request.get_json(silent=True)
+    if (
+        not isinstance(payload, dict) or set(payload) != {"username", "password"}
+        or not isinstance(payload["username"], str) or not 1 <= len(payload["username"]) <= 150
+        or not isinstance(payload["password"], str) or not 1 <= len(payload["password"]) <= MAX_PASSWORD_LENGTH
+    ):
+        return jsonify({"error": "Provide a username and password."}), 400
+    encoded = _auth().users.get(payload["username"])
+    matches = verify_password(payload["password"], encoded or _auth().dummy_password)
+    if not matches or encoded is None:
+        return jsonify({"error": "Invalid username or password."}), 401
+    _auth().clear_attempts(request.remote_addr or "unknown")
+    return _session_response(payload["username"], encoded)
+
+
+@api.post("/api/auth/logout")
+def logout():
+    _auth().revoke(request.cookies.get(COOKIE_NAME))
+    response = jsonify({"logged_out": True})
+    response.delete_cookie(
+        COOKIE_NAME, path="/", httponly=True,
+        secure=current_app.config["AUTH_COOKIE_SECURE"], samesite="Lax",
+    )
+    return response
 
 
 def _settings() -> SettingsStore:

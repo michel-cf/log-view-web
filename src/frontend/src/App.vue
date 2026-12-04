@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { apiFetch as fetch } from "./auth.js";
 
 import FileSelector from "@/components/FileSelector.vue";
 import FileLocations from "@/components/FileLocations.vue";
@@ -39,6 +40,7 @@ const matchedLines = shallowRef(null);
 let appliedExpression = null;
 let dataVersion = 0;
 let loadVersion = 0;
+let disposed = false;
 const searchError = ref("");
 const isSearching = ref(false);
 const runner = createSearchRunner();
@@ -66,6 +68,7 @@ const liveTail = createLiveTail({
 });
 
 function startLive() {
+  if (disposed) return;
   liveStatus.value = "";
   liveError.value = "";
   if (selectedSource.value && logView.value?.live) {
@@ -250,6 +253,8 @@ async function runAppliedSearch(tree = appliedExpression) {
 }
 
 onBeforeUnmount(() => {
+  disposed = true;
+  loadVersion += 1;
   cancelSearch();
   liveTail.stop();
 });
@@ -313,7 +318,7 @@ function parserSaved(parserId) {
 }
 
 async function loadLog(url, options, source, upload = null) {
-  if (isLoading.value) return;
+  if (disposed || isLoading.value) return;
   const version = ++loadVersion;
   let loaded = false;
   cancelSearch();
@@ -323,6 +328,7 @@ async function loadLog(url, options, source, upload = null) {
 
   try {
     const response = await fetch(url, options);
+    if (disposed) return false;
     const payload = await response.json();
 
     if (!response.ok) {
@@ -366,6 +372,7 @@ onMounted(async () => {
     const filename = params.get("file");
     const filterId = params.get("filter");
     const filtersReady = await fetchFilters();
+    if (disposed) return;
     if (locationId && filename) {
       const loaded = await loadSource({ locationId, filename });
       if (!loaded) return;

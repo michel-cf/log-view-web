@@ -240,7 +240,9 @@ def test_definition_database_failure_is_explicit_and_does_not_change_view(app, m
     previous = routes._current_view
     original_connect = sqlite3.connect
 
-    def readonly_connect(path):
+    def readonly_connect(path, **kwargs):
+        if path != app.extensions["settings_store"].path:
+            return original_connect(path, **kwargs)
         return original_connect(path.as_uri() + "?mode=ro", uri=True)
 
     monkeypatch.setattr(sqlite3, "connect", readonly_connect)

@@ -240,7 +240,9 @@ def test_database_write_failure_preserves_saved_format_and_current_view(configur
     load(client, parser_format="without_database")
     previous = routes._current_view
     original_connect = sqlite3.connect
-    def readonly_connect(path):
+    def readonly_connect(path, **kwargs):
+        if Path(path) != app.extensions["settings_store"].path:
+            return original_connect(path, **kwargs)
         return original_connect(Path(path).as_uri() + "?mode=ro", uri=True)
     with monkeypatch.context() as patch:
         patch.setattr(sqlite3, "connect", readonly_connect)
@@ -259,8 +261,11 @@ def test_database_read_failure_returns_json_not_default(configured, monkeypatch)
     client = create_app(config).test_client()
     load(client)
     previous = routes._current_view
-    def failed_connect(*args, **kwargs):
-        raise sqlite3.OperationalError("locked")
+    original_connect = sqlite3.connect
+    def failed_connect(path, **kwargs):
+        if Path(path) == client.application.extensions["settings_store"].path:
+            raise sqlite3.OperationalError("locked")
+        return original_connect(path, **kwargs)
     monkeypatch.setattr(sqlite3, "connect", failed_connect)
     for response in (load(client), upload(client)):
         assert response.status_code == 503

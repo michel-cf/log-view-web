@@ -1,4 +1,5 @@
 <script setup>
+import { apiFetch as fetch } from "../auth.js";
 import { computed, onMounted, ref } from "vue";
 import SourceFileButton from "@/components/SourceFileButton.vue";
 

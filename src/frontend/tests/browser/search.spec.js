@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 
 const logLine = (level, message, thread = "worker-1", className = "example.Service", date = "2026-12-01T04:55:01,238") =>
   `${date} [${thread}] ${level} ${className} (Applications) - ${message}`;

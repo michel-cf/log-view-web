@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 
 const formatSelect = (page) => page.getByLabel("Parsing format for this file");
 const saveButton = (page) => page.getByRole("button", { name: "Save and apply settings" });

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 
 const line = "2026/05/27 13:12:04,014 CEST [worker] INFO example.Logger - hello";
 const pattern = String.raw`(?P<date_time>\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2},\d+ CEST) \[(?P<thread>[^]]+)\] (?P<level>\w+) (?P<class_name>\S+) - (?P<message>.*)`;

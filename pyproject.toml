@@ -9,12 +9,16 @@ description = "A lightweight browser-based plain-text log viewer"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "click>=8.1,<9",
     "Flask>=3.1,<4",
     "Flask-SocketIO>=5.5,<6",
     "simple-websocket>=1.1,<2",
     "PyYAML>=6.0.2,<7",
     "regex>=2024.11.6",
 ]
+
+[project.scripts]
+log-view-web-password = "log_view_web.passwords:main"
 
 [project.optional-dependencies]
 redis = ["redis>=5,<8"]
@@ -26,7 +30,9 @@ dev = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+include = ["log_view_web*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"
+markers = ["unauthenticated: use real anonymous HTTP and Socket.IO clients"]

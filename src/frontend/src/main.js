@@ -1,7 +1,6 @@
 import { createApp } from "vue";
 
-import App from "./App.vue";
+import AuthGate from "./components/AuthGate.vue";
 import "./styles.css";
 
-createApp(App).mount("#app");
-
+createApp(AuthGate).mount("#app");

@@ -64,3 +64,27 @@ test("WebSocket connection resubscribes and ignores stopped or stale subscriptio
   tail.stop();
   assert.notEqual(statuses.at(-1), "Live connection lost. Reconnecting...");
 });
+
+test("rejected authentication and revoked live sessions return to sign-in", (t) => {
+  const events = [];
+  const errors = [];
+  globalThis.window = { dispatchEvent: (event) => events.push(event.type) };
+  t.after(() => { delete globalThis.window; });
+  const handlers = {};
+  const tail = createLiveTail({
+    onUpdate() {}, onStatus() {}, onError: (message) => errors.push(message),
+  }, () => ({
+    on(event, handler) { handlers[event] = handler; },
+    connect() {}, disconnect() {},
+  }));
+  tail.start({ locationId: "logs", filename: "app.log" }, "default", 100);
+  handlers.connect_error({ data: { code: "authentication_unavailable" } });
+  assert.equal(events.length, 0);
+  assert.equal(errors.length, 1);
+  handlers.connect_error({ data: { code: "authentication_required" } });
+  handlers.auth_expired();
+  assert.deepEqual(events, ["authentication-expired", "authentication-expired"]);
+  tail.stop();
+  handlers.auth_expired();
+  assert.equal(events.length, 2);
+});

@@ -16,6 +16,9 @@ export default defineConfig({
     env: {
       LOG_VIEW_WEB_CONFIG: resolve("..", "..", "tests", "fixtures", "locations.yaml"),
       LOG_VIEW_WEB_DATABASE: resolve("test-results", "settings.sqlite3"),
+      LOG_VIEW_WEB_USERS: resolve("..", "..", "tests", "fixtures", "users.yaml"),
+      LOG_VIEW_WEB_AUTH_DATABASE: resolve("test-results", "auth.sqlite3"),
+      LOG_VIEW_WEB_COOKIE_SECURE: "false",
     },
   },
 });

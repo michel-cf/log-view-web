@@ -3,16 +3,17 @@ import os
 
 from flask import Flask
 
-from .config import load_configuration
-from .live import init_live
-from .routes import api
-from .settings import SettingsStore
-
-
 def create_app(
     config_path: str | Path | None = None,
     database_path: str | Path | None = None,
+    users_path: str | Path | None = None,
 ) -> Flask:
+    from .auth import init_auth
+    from .config import load_configuration
+    from .live import init_live
+    from .routes import api
+    from .settings import SettingsStore
+
     frontend_dist = Path(__file__).parents[1] / "frontend" / "dist"
     app = Flask(
         __name__,
@@ -30,5 +31,6 @@ def create_app(
     ).resolve())
     settings.initialize()
     app.extensions["settings_store"] = settings
+    init_auth(app, settings.path, users_path)
     init_live(app, configuration.socketio)
     return app

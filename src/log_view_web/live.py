@@ -1,8 +1,10 @@
 from threading import Event, Lock
+import secrets
 
 from flask import Flask, request
-from flask_socketio import SocketIO
+from flask_socketio import ConnectionRefusedError, SocketIO
 
+from .auth import AuthenticationError, AuthStore, COOKIE_NAME
 from .config import SocketIOSettings
 from .file_sources import is_live_file, resolve_file, valid_filename
 from .log_reader import TailReader, validate_line_buffer_size
@@ -16,6 +18,34 @@ def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> So
     )
     subscriptions: dict[str, Event] = {}
     lock = Lock()
+    auth_store: AuthStore = app.extensions["auth_store"]
+
+    def authorized(token: str | None) -> bool:
+        try:
+            login = auth_store.get(token)
+        except AuthenticationError:
+            app.logger.exception("Live authentication could not be read")
+            return False
+        return login is not None and login.username is not None
+
+    def expire(sid: str) -> None:
+        stop(sid)
+        socketio.emit("auth_expired", {"error": "Authentication required."}, to=sid)
+        socketio.server.disconnect(sid, namespace="/")
+
+    @socketio.on("connect")
+    def connect(auth=None):
+        try:
+            login = auth_store.get(request.cookies.get(COOKIE_NAME))
+        except AuthenticationError:
+            app.logger.exception("Live authentication could not be read")
+            raise ConnectionRefusedError("Authentication unavailable.", {"code": "authentication_unavailable"})
+        csrf = auth.get("csrf_token") if isinstance(auth, dict) else None
+        if not (
+            login is not None and login.username is not None and isinstance(csrf, str)
+            and secrets.compare_digest(csrf.encode("utf-8"), login.csrf_token.encode("ascii"))
+        ):
+            raise ConnectionRefusedError("Authentication required.", {"code": "authentication_required"})
 
     def stop(sid: str) -> None:
         with lock:
@@ -29,11 +59,18 @@ def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> So
 
     @socketio.on("tail_stop")
     def tail_stop():
+        if not authorized(request.cookies.get(COOKIE_NAME)):
+            expire(request.sid)
+            return
         stop(request.sid)
 
     @socketio.on("tail_subscribe")
     def subscribe(payload):
         sid = request.sid
+        token = request.cookies.get(COOKIE_NAME)
+        if not authorized(token):
+            expire(sid)
+            return
         stop(sid)
         subscription = payload.get("subscription") if isinstance(payload, dict) else None
 
@@ -78,9 +115,15 @@ def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> So
             unavailable = False
             try:
                 while not stopped.is_set():
+                    if not authorized(token):
+                        expire(sid)
+                        return
                     try:
                         path = resolve_file(location, filename)
                         update = reader.read(path)
+                        if not authorized(token):
+                            expire(sid)
+                            return
                         if not stopped.is_set():
                             if update is not None:
                                 socketio.emit("tail_update", {

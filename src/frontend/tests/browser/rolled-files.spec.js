@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 import { execFileSync } from "node:child_process";
 import { writeFile, unlink } from "node:fs/promises";
 import { resolve } from "node:path";

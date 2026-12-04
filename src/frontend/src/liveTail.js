@@ -1,4 +1,5 @@
 import { io } from "socket.io-client";
+import { authenticationExpired, socketAuth } from "./auth.js";
 
 export function mergeTail(view, update) {
   const retained = update.reset ? [] : view.lines.filter((line) => line.number < update.replace_from);
@@ -24,9 +25,14 @@ export function createLiveTail({ onUpdate, onStatus, onError }, connect = io) {
   function start(source, parserFormat, lineBufferSize) {
     stop();
     const id = subscription;
-    const current = connect({ transports: ["websocket"], autoConnect: false });
+    const current = connect({
+      transports: ["websocket"], autoConnect: false, auth: (callback) => callback(socketAuth()),
+    });
     socket = current;
     const active = () => socket === current;
+    current.on("auth_expired", () => {
+      if (active()) authenticationExpired();
+    });
     onStatus("Connecting to live log...");
     current.on("connect", () => {
       if (!active()) return;
@@ -52,8 +58,10 @@ export function createLiveTail({ onUpdate, onStatus, onError }, connect = io) {
     current.on("disconnect", () => {
       if (active()) onStatus("Live connection lost. Reconnecting...");
     });
-    current.on("connect_error", () => {
-      if (active()) onError("Live connection unavailable. Retrying via WebSocket...");
+    current.on("connect_error", (error) => {
+      if (!active()) return;
+      if (error?.data?.code === "authentication_required") authenticationExpired();
+      else onError("Live connection unavailable. Retrying via WebSocket...");
     });
     current.connect();
   }

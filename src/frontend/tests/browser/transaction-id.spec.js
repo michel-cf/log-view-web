@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 
 const id = "0e75bd46-f33f-489b-a7b1-ddd0a96b8ff1";
 const className = "com.graco.serp.rest.RestRequestLoggingFilter";

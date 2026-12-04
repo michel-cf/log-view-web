@@ -1,0 +1,46 @@
+# Copy this file to log-view-web.yaml and restart Flask after editing.
+# The local log-view-web.yaml is ignored by Git; this example is safe to track.
+#
+# Relative base paths are resolved relative to the configuration file.
+# Selectors and rolled-file patterns are case-sensitive Python regular
+# expressions matched against the complete immediate filename. Use (?i) for
+# case-insensitive matching and single-quoted YAML strings for backslashes.
+
+# No configured locations enables uploads only.
+locations: []
+
+# Add locations in this form:
+# locations:
+#   - id: application
+#     # Optional display name; defaults to id.
+#     name: Application logs
+#     base_path: 'C:\logs\application'
+#     # At least one selector is required. Selectors are OR alternatives.
+#     selectors:
+#       - '.*\.log'
+#     # Optional mappings associate rolled files with their live parent log.
+#     rolled_files:
+#       - pattern: '(?P<stem>.+)\.\d{4}-\d{2}-\d{2}\.log(?:\.gz|\.tar\.gz)?'
+#         log_file: '\g<stem>.log'
+#       - pattern: '(?P<base>.+\.log)\.\d+(?:\.gz|\.tar\.gz)?'
+#         log_file: '\g<base>'
+#
+# IDs must be unique and contain only letters, digits, underscores, or hyphens.
+# Only immediate regular files are listed; subdirectories and symlinks are not
+# followed.
+
+# Number of physical lines retained for each log. Valid range: 1 to 1,000,000.
+line_buffer_size: 10000
+
+# Empty settings use the default in-process Socket.IO coordination.
+socketio: {}
+
+# For multiple server processes, install the matching redis, kombu, or kafka
+# extra and replace the empty mapping above with a shared queue configuration:
+# socketio:
+#   message_queue: 'redis://localhost:6379/0'
+#   # Optional; defaults to flask-socketio. All processes must use the same value.
+#   channel: 'flask-socketio'
+#
+# Other examples include amqp://localhost:5672// and kafka://localhost:9092.
+# The broker must run separately; the URL is passed through to Flask-SocketIO.

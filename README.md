@@ -21,8 +21,8 @@ with automatic filtering and an auto-scroll toggle.
 
 Saved filters and settings persist in SQLite; file/filter URLs and browser-local
 drafts provide state recovery. See the [Phase 2 completion record](#phase-2-completion-record).
-Authentication and user isolation are next in Phase 3; per-user log-file history
-is deferred until after that user system.
+YAML-backed authentication now protects the viewer's data and live tails.
+Roles, per-user settings isolation, and per-user log-file history are not included.
 
 ## Prerequisites
 
@@ -38,27 +38,112 @@ Set-Location .\src\frontend
 npm.cmd install
 npm.cmd run build
 Set-Location ..\..
+.\.venv\Scripts\python.exe -m log_view_web.passwords
+# Create users.yaml with your username and the printed hash (see Authentication).
 .\.venv\Scripts\python.exe -m log_view_web
 ```
 
 Open `http://127.0.0.1:5000`. Rebuild the frontend after changing Vue files.
+
+## Authentication
+
+Accounts are stored in `users.yaml` in the working directory (ignored by Git).
+Create it before starting Flask:
+
+```yaml
+users:
+  alice: 'PASTE_THE_COMPLETE_GENERATED_HASH_HERE'
+  bob: 'PASTE_ANOTHER_GENERATED_HASH_HERE'
+```
+
+Generate each hash using the interactive utility:
+
+```powershell
+.\.venv\Scripts\python.exe -m log_view_web.passwords
+```
+
+It prompts twice without displaying the password or placing it in shell history.
+Only the hash is printed. The installed command
+`.\.venv\Scripts\log-view-web-password.exe` is equivalent. For automation:
+
+```powershell
+.\.venv\Scripts\python.exe -m log_view_web.passwords --password 'your-password'
+```
+
+**Argument mode exposes the password in shell history and process arguments.**
+Prefer the interactive prompt. Hashes use Django-compatible
+`pbkdf2_sha256$iterations$salt$base64_digest`, with a random 22-character salt
+and 600,000 iterations by default. `--iterations` accepts 600,000 through
+10,000,000. Existing PBKDF2-SHA256 hashes retain their encoded iteration count;
+generate and replace old hashes manually to upgrade them. Plaintext passwords,
+unsupported algorithms, malformed hashes, and duplicate YAML keys are rejected.
+Usernames are case-sensitive; there are no default accounts or roles.
+`users: {}` disables all accounts.
+
+Select another account file with
+`$env:LOG_VIEW_WEB_USERS = 'C:\settings\users.yaml'`.
+**Account edits require no restart:** the file is reread for each credential
+check and authenticated HTTP request, and during each live-tail iteration.
+New accounts can log in immediately. Removing an account or changing its hash
+invalidates its sessions on the next check; active tails stop on their next
+iteration (normally within half a second, excluding an in-flight file read).
+Use atomic file replacement when editing to avoid exposing partial YAML.
+A missing/invalid file prevents startup; if it becomes unavailable or invalid
+while running, access fails closed with an explicit error until corrected.
+Unchanged accounts retain their sessions across valid edits.
+
+Sign in through the browser and use **Sign out** to revoke the current session.
+Sessions expire after eight hours without sliding renewal. Opaque session
+tokens are held in HttpOnly, SameSite=Lax cookies; only token digests are stored
+server-side in `auth.sqlite3` beside the settings database. Override its path
+with `LOG_VIEW_WEB_AUTH_DATABASE`. All workers must share the same accounts file
+and authentication database so logout and credential changes apply everywhere.
+The SQLite file is session/throttle state only; accounts and password hashes
+remain in YAML. Protect both files with operating-system permissions and keep
+them outside configured log directories.
+
+Every data endpoint requires authentication, including uploads, locations,
+parser configuration, and saved filters. Writes and Socket.IO connections also
+require a session-bound CSRF token. Socket events and ongoing tails recheck
+session validity, including logout and expiry. Only the login shell/static
+assets, session bootstrap, and login endpoint are public. Responses are marked
+`no-store`. Login errors do not distinguish unknown users from wrong passwords;
+ten failed attempts per client address per minute trigger a temporary limit.
+A successful login clears that address's counter.
+
+For API clients, first `GET /api/auth/session`, retain its cookie and
+`csrf_token`, then `POST /api/auth/login` with JSON `username`/`password` and an
+`X-CSRF-Token` header. Retain the rotated cookie and token from the login response.
+Send that header on subsequent writes, including `POST /api/auth/logout`;
+Socket.IO receives the same token as `auth: { csrf_token: ... }`.
+
+This remains a local development launcher. Before exposing it remotely, use a
+production server behind HTTPS and set `$env:LOG_VIEW_WEB_COOKIE_SECURE = 'true'`
+(restart required). The default `false` supports loopback HTTP development only.
+Configure trusted proxy handling and edge rate limits deliberately; the app uses
+the immediate peer address and does not trust forwarded IP headers by default.
+All authenticated users have equal access to configured logs and shared
+settings/filters. Browser-local filter drafts also remain shared within a browser
+profile; this version does not provide per-user data isolation.
 
 ### Preparing for Git
 
 The root `.gitignore` excludes virtual environments, Python build/cache files,
 frontend dependencies/build output, test reports, IDE files, local logs,
 SQLite databases and sidecars, `.env` files, and the machine-local
-`log-view-web.yaml`. Keep dependency manifests, `package-lock.json`, source,
+`log-view-web.yaml` and `users.yaml`. Keep dependency manifests, `package-lock.json`, source,
 documentation, and intentional log fixtures under `tests\fixtures\logs` in Git.
-Create local configuration from the example below after a fresh checkout.
+Copy `log-view-web.example.yaml` to the ignored `log-view-web.yaml` after a
+fresh checkout, then customize the local copy.
 Review fixture contents and staged files for sensitive data before the first
 commit; ignore rules do not remove files already tracked. No repository
 initialization is required to run the application.
 
 ## Configured log locations
 
-Create or edit the ignored `log-view-web.yaml` in the project root with your
-directories (`locations: []` enables uploads only).
+Copy `log-view-web.example.yaml` to the ignored `log-view-web.yaml` in the
+project root and configure your directories (`locations: []` enables uploads
+only).
 Paths refer to the machine running Flask, not the browser.
 For example:
 
@@ -109,8 +194,9 @@ $env:LOG_VIEW_WEB_CONFIG = 'C:\settings\log-view-web.yaml'
 A missing default file leaves uploads available with no configured locations.
 An explicitly selected missing file, invalid YAML/schema, duplicate keys, or
 invalid regex prevents startup with an error. Configuration is trusted local
-administrator input. **Keep this unauthenticated prototype bound to loopback**;
-anyone who can reach it can read configured logs.
+administrator input. Keep the development launcher bound to loopback; remote
+deployment requires HTTPS and appropriate production-server configuration.
+Every authenticated account can read the configured logs.
 
 ### Buffer settings
 
@@ -290,7 +376,7 @@ Read/save failures retain the previous view and setting. Returning to
 Preferences survive browser reloads and Flask restarts. Server files are
 identified by absolute path, not just filename; uploads use their basename in
 a separate namespace, so same-named uploads share a preference. Settings are
-shared for this single-user local instance; separate authenticated user
+shared across authenticated accounts; separate user
 profiles remain a later phase. YAML still controls allowed log locations.
 Configured rolls share their original log's parser setting: saving from any
 member affects subsequent loads of the whole family. Old individual-file
@@ -514,7 +600,10 @@ If Chromium is missing, run `npx.cmd playwright install chromium` from
 `src\frontend`, then retry the browser suite.
 The suite uses its own configuration and sample logs under `tests/fixtures/`,
 not your configured directories. Backend tests use temporary SQLite databases;
-browser tests use `src/frontend/test-results/settings.sqlite3`.
+browser tests use `src/frontend/test-results/settings.sqlite3` and `auth.sqlite3`.
+Existing behavior tests sign in using test-only accounts; dedicated authentication
+tests exercise anonymous access, CSRF, session revocation, and live account edits.
+The public account in `tests/fixtures/users.yaml` is for tests only, never deployment.
 
 ### Phase 2 completion record
 
@@ -568,8 +657,11 @@ are not claimed by this completion record.
 ## Project structure
 
 - `.gitignore`: Generated files, private configuration, and local runtime data exclusions.
-- `log-view-web.yaml`: Ignored machine-local configuration; create using the example above.
+- `log-view-web.example.yaml`: Tracked configuration reference with safe defaults.
+- `log-view-web.yaml`: Ignored machine-local configuration; copy from the example.
 - `instance/settings.sqlite3`: Generated local settings database (not source-controlled).
+- `users.yaml`: Ignored local account file containing encoded password hashes.
+- `instance/auth.sqlite3`: Generated session and login-throttle state (not source-controlled).
 - `src/log_view_web/`: Flask application, YAML/SQLite settings, file discovery, API, parsers, and reader.
 - `src/frontend/`: Vue source and Vite build configuration.
 - `src/frontend/tests/`: Search unit tests and browser/component regressions.

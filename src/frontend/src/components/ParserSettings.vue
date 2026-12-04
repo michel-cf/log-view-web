@@ -1,4 +1,5 @@
 <script setup>
+import { apiFetch as fetch } from "../auth.js";
 import { onMounted, ref, watch } from "vue";
 
 const props = defineProps({

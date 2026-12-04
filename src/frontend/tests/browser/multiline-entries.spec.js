@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures.js";
 
 const transactionId = "bc39c016-2019-414f-9297-42ba1862d867";
 const className = "com.graco.serp.rest.RestRequestLoggingFilter";
