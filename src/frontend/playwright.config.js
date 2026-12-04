@@ -1,0 +1,21 @@
+import { defineConfig } from "@playwright/test";
+import { resolve } from "node:path";
+
+export default defineConfig({
+  testDir: "./tests/browser",
+  fullyParallel: false,
+  workers: 1,
+  use: {
+    baseURL: "http://127.0.0.1:5057",
+    browserName: "chromium",
+  },
+  webServer: {
+    command: "..\\..\\.venv\\Scripts\\python.exe -m log_view_web --port 5057",
+    url: "http://127.0.0.1:5057",
+    reuseExistingServer: false,
+    env: {
+      LOG_VIEW_WEB_CONFIG: resolve("..", "..", "tests", "fixtures", "locations.yaml"),
+      LOG_VIEW_WEB_DATABASE: resolve("test-results", "settings.sqlite3"),
+    },
+  },
+});

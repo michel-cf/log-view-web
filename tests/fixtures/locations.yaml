@@ -1,0 +1,22 @@
+locations:
+  - id: application
+    name: Application logs
+    base_path: logs
+    selectors:
+      - '.*\.log'
+      - 'application\.log'
+    rolled_files:
+      - pattern: '(?P<stem>.+)\.\d{4}-\d{2}-\d{2}(?:[T_-]\d{2}(?:[-:]?\d{2}){2})?(?:\.\d+)?\.log(?:\.gz|\.tar\.gz)?'
+        log_file: '\g<stem>.log'
+      - pattern: '(?P<base>.+\.log)\.\d+(?:\.gz|\.tar\.gz)?'
+        log_file: '\g<base>'
+  - id: empty
+    name: No matches
+    base_path: logs
+    selectors:
+      - 'no-match-.*'
+  - id: missing
+    name: Unavailable logs
+    base_path: missing
+    selectors:
+      - '.*\.log'

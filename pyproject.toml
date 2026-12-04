@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "log-view-web"
+version = "0.1.0"
+description = "A lightweight browser-based plain-text log viewer"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "Flask>=3.1,<4",
+    "Flask-SocketIO>=5.5,<6",
+    "simple-websocket>=1.1,<2",
+    "PyYAML>=6.0.2,<7",
+    "regex>=2024.11.6",
+]
+
+[project.optional-dependencies]
+redis = ["redis>=5,<8"]
+kombu = ["kombu>=5.4,<6"]
+kafka = ["kafka-python>=2,<3"]
+dev = [
+    "pytest>=8.3,<10",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

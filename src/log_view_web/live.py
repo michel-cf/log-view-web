@@ -1,0 +1,109 @@
+from threading import Event, Lock
+
+from flask import Flask, request
+from flask_socketio import SocketIO
+
+from .config import SocketIOSettings
+from .file_sources import is_live_file, resolve_file, valid_filename
+from .log_reader import TailReader, validate_line_buffer_size
+from .settings import SettingsError
+
+
+def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> SocketIO:
+    socketio = SocketIO(
+        app, async_mode="threading", async_handlers=False,
+        message_queue=settings.message_queue, channel=settings.channel,
+    )
+    subscriptions: dict[str, Event] = {}
+    lock = Lock()
+
+    def stop(sid: str) -> None:
+        with lock:
+            previous = subscriptions.pop(sid, None)
+            if previous:
+                previous.set()
+
+    @socketio.on("disconnect")
+    def disconnect(reason=None):
+        stop(request.sid)
+
+    @socketio.on("tail_stop")
+    def tail_stop():
+        stop(request.sid)
+
+    @socketio.on("tail_subscribe")
+    def subscribe(payload):
+        sid = request.sid
+        stop(sid)
+        subscription = payload.get("subscription") if isinstance(payload, dict) else None
+
+        def report(message: str) -> None:
+            socketio.emit("tail_error", {"subscription": subscription, "error": message}, to=sid)
+
+        try:
+            if (
+                not isinstance(payload, dict)
+                or set(payload) != {
+                    "locationId", "filename", "parser_format", "line_buffer_size", "subscription",
+                }
+                or not valid_filename(payload.get("filename"))
+                or not isinstance(subscription, int)
+                or isinstance(subscription, bool)
+            ):
+                raise ValueError("Provide a configured main log file and subscription.")
+            location = next(
+                (item for item in app.config["LOG_LOCATIONS"] if item.id == payload["locationId"]), None,
+            )
+            if location is None:
+                raise ValueError("Unknown log location.")
+            filename = payload["filename"]
+            if not is_live_file(location, filename):
+                raise ValueError("Live tail is only available for main, uncompressed log files.")
+            parser = app.extensions["settings_store"].get_parser(payload["parser_format"])
+            line_buffer_size = validate_line_buffer_size(payload["line_buffer_size"])
+        except (ValueError, OSError) as error:
+            report(str(error))
+            return
+        except SettingsError:
+            app.logger.exception("Live tail settings could not be read")
+            report("Live tail settings could not be read. Reload the file to retry.")
+            return
+
+        stopped = Event()
+        with lock:
+            subscriptions[sid] = stopped
+
+        def follow() -> None:
+            reader = TailReader(parser, line_buffer_size)
+            unavailable = False
+            try:
+                while not stopped.is_set():
+                    try:
+                        path = resolve_file(location, filename)
+                        update = reader.read(path)
+                        if not stopped.is_set():
+                            if update is not None:
+                                socketio.emit("tail_update", {
+                                    **update.to_dict(), "subscription": subscription,
+                                }, to=sid)
+                            elif unavailable:
+                                socketio.emit("tail_status", {"subscription": subscription}, to=sid)
+                        unavailable = False
+                    except (FileNotFoundError, NotADirectoryError):
+                        # Rotation may briefly remove the main path. Keep following its name.
+                        if not unavailable and not stopped.is_set():
+                            report("Waiting for the main log file to reappear.")
+                        unavailable = True
+                    except (OSError, ValueError) as error:
+                        if not stopped.is_set():
+                            report(f"Live tail stopped: {error}. Reload the file to retry.")
+                        return
+                    stopped.wait(app.config.get("TAIL_INTERVAL", 0.5))
+            finally:
+                with lock:
+                    if subscriptions.get(sid) is stopped:
+                        subscriptions.pop(sid)
+
+        socketio.start_background_task(follow)
+
+    return socketio

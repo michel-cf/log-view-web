@@ -1,0 +1,164 @@
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from re import error as PatternError
+
+import regex as re
+
+
+DEFAULT_FORMAT = "default"
+
+_LINE_START = (
+    r"^(?P<date_time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2},\d{3}) "
+    r"\[(?P<thread>[^\]]+)\]\s+"
+)
+_LINE_HEADER = _LINE_START + r"(?P<level>[A-Z]+)\s+"
+_LINE_PREFIX = _LINE_HEADER + r"(?P<class_name>\S+)\s+"
+
+LOG_LINE_PATTERN = re.compile(
+    _LINE_PREFIX + r"\((?P<database>[^)]*)\)\s+-\s?(?P<message>.*)$"
+)
+WITHOUT_DATABASE_PATTERN = re.compile(
+    _LINE_PREFIX + r"- ?(?P<message>.*)$"
+)
+WITH_TRANSACTION_ID_PATTERN = re.compile(
+    _LINE_START + r"(?P<level>[A-Z]+)\s*txId=(?:"
+    r"(?P<attached_transaction_id>[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-"
+    r"[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12})"
+    r"(?P<attached_class_name>\S+)"
+    r"|(?P<blank_attached_class_name>\S+)"
+    r"|(?P<transaction_id>\S*)\s+(?P<class_name>\S+)"
+    r")\s+- ?(?P<message>.*)$"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ParserFormat:
+    id: str
+    name: str
+    pattern: re.Pattern[str]
+    timestamp_format: str = ""
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "pattern": self.pattern.pattern,
+            "timestamp_format": self.timestamp_format,
+        }
+
+
+PARSER_FORMATS = (
+    ParserFormat(DEFAULT_FORMAT, "Default (with database)", LOG_LINE_PATTERN),
+    ParserFormat("without_database", "Without database", WITHOUT_DATABASE_PATTERN),
+    ParserFormat("with_transaction_id", "With transaction ID", WITH_TRANSACTION_ID_PATTERN),
+)
+
+
+def validate_parser_format(value: object) -> str:
+    if not isinstance(value, str) or not any(item.id == value for item in PARSER_FORMATS):
+        raise ValueError("Select a supported parser format.")
+    return value
+
+
+def parser_definition(value: object, format_id: str) -> ParserFormat:
+    if not isinstance(value, dict) or set(value) != {"name", "pattern", "timestamp_format"}:
+        raise ValueError("Provide a name, pattern, and timestamp_format.")
+    name, pattern, timestamp_format = (value[key] for key in ("name", "pattern", "timestamp_format"))
+    if not isinstance(name, str) or not name.strip() or len(name.strip()) > 100:
+        raise ValueError("Enter a parser name of 1 to 100 characters.")
+    if not isinstance(pattern, str) or not pattern or len(pattern) > 10_000:
+        raise ValueError("Enter a regular expression of 1 to 10,000 characters.")
+    if not isinstance(timestamp_format, str) or len(timestamp_format) > 200:
+        raise ValueError("Timestamp format must be text of at most 200 characters.")
+    try:
+        compiled = re.compile(pattern)
+    except RecursionError as error:
+        raise ValueError("The parser regular expression is too deeply nested. Simplify the pattern.") from error
+    except re.error as error:
+        raise ValueError(f"Invalid parser regular expression: {error}") from error
+    supported = {
+        "date_time", "thread", "level", "class_name", "database", "message",
+        "transaction_id", "attached_transaction_id", "attached_class_name",
+        "blank_attached_class_name",
+    }
+    unknown = set(compiled.groupindex) - supported
+    if unknown:
+        raise ValueError(f"Unknown capture groups: {', '.join(sorted(unknown))}.")
+    if "message" not in compiled.groupindex:
+        raise ValueError("The pattern must include a named message group: (?P<message>...).")
+    if timestamp_format:
+        if "date_time" not in compiled.groupindex:
+            raise ValueError("A timestamp format requires a named date_time group.")
+        # Validate directives without depending on the current file matching the pattern.
+        try:
+            sample = datetime(2026, 5, 27, 13, 12, 4, 14000, tzinfo=timezone.utc).strftime(timestamp_format)
+            datetime.strptime(sample, timestamp_format)
+        except (ValueError, PatternError) as error:
+            raise ValueError(f"Invalid timestamp format: {error}") from error
+    return ParserFormat(format_id, name.strip(), compiled, timestamp_format)
+
+
+def resolve_parser(parser_format: str | ParserFormat) -> ParserFormat:
+    if isinstance(parser_format, ParserFormat):
+        return parser_format
+    validate_parser_format(parser_format)
+    return next(item for item in PARSER_FORMATS if item.id == parser_format)
+
+
+@dataclass(frozen=True, slots=True)
+class ParsedLogLine:
+    date_time: str
+    thread: str
+    level: str
+    class_name: str
+    database: str | None
+    message: str
+    transaction_id: str | None = None
+
+    def to_dict(self) -> dict[str, str | None]:
+        return asdict(self)
+
+
+def parse_log_line(
+    text: str, parser_format: str | ParserFormat = DEFAULT_FORMAT,
+) -> ParsedLogLine | None:
+    parser = resolve_parser(parser_format)
+    try:
+        match = parser.pattern.fullmatch(text, timeout=0.05)
+    except TimeoutError as error:
+        raise ValueError("Parser matching exceeded the 50 ms per-line limit. Simplify the pattern.") from error
+    if match is None:
+        return None
+    fields = match.groupdict()
+    if fields.get("message") is None:
+        return None
+    date_time = fields.get("date_time") or ""
+    if parser.timestamp_format and date_time:
+        try:
+            timestamp = datetime.strptime(date_time, parser.timestamp_format)
+        except ValueError:
+            return None
+        date_time = (
+            f"{timestamp.year:04d}-{timestamp.month:02d}-{timestamp.day:02d}"
+            f"T{timestamp.hour:02d}:{timestamp.minute:02d}:{timestamp.second:02d},"
+            f"{timestamp.microsecond // 1000:03d}"
+        )
+    return ParsedLogLine(
+        date_time=date_time,
+        thread=fields.get("thread") or "",
+        level=fields.get("level") or "",
+        class_name=(
+            fields.get("class_name")
+            or fields.get("attached_class_name")
+            or fields.get("blank_attached_class_name")
+            or ""
+        ),
+        database=fields.get("database"),
+        message=fields["message"],
+        transaction_id=(
+            fields["attached_transaction_id"]
+            if fields.get("attached_transaction_id") is not None
+            else "" if fields.get("blank_attached_class_name") is not None
+            else fields.get("transaction_id")
+        ),
+    )
