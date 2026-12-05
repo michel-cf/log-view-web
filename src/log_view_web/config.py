@@ -38,6 +38,16 @@ class LogLocation:
     base_path: Path
     selectors: tuple[re.Pattern[str], ...]
     rolled_files: tuple[RolledFileRule, ...] = ()
+    type: str = "local"
+    host: str | None = None
+    auth_key: str | None = None
+    tls_ca_cert: Path | None = None
+    insecure_skip_verify: bool = False
+    timeout: float = 10.0
+
+    @property
+    def is_remote(self) -> bool:
+        return self.type == "remote"
 
     def matches(self, filename: str) -> bool:
         return any(selector.fullmatch(filename) for selector in self.selectors)
@@ -287,24 +297,62 @@ def load_configuration(config_path: str | Path | None = None) -> AppConfiguratio
     seen: set[str] = set()
     for index, item in enumerate(data["locations"], start=1):
         context = f"Location {index}"
-        if not isinstance(item, dict) or not {"id", "base_path", "selectors"} <= item.keys():
-            raise ConfigurationError(f"{context} requires id, base_path, and selectors.")
-        if item.keys() - {"id", "name", "base_path", "selectors", "rolled_files"}:
+        if not isinstance(item, dict) or "id" not in item:
+            raise ConfigurationError(f"{context} requires id.")
+        if item.keys() - {
+            "id", "name", "type", "base_path", "selectors", "rolled_files",
+            "host", "auth_key", "tls_ca_cert", "insecure_skip_verify", "timeout",
+        }:
             raise ConfigurationError(f"{context} contains unknown settings.")
         location_id = _text(item["id"], f"{context} id")
         if re.fullmatch(r"[A-Za-z0-9_-]+", location_id) is None or location_id in seen:
             raise ConfigurationError(f"{context} id must be unique and use letters, digits, '_' or '-'.")
         name = _text(item.get("name", location_id), f"{context} name")
-        base_text = _text(item["base_path"], f"{context} base_path")
-        if "\0" in base_text:
-            raise ConfigurationError(f"{context} base_path contains a null character.")
-        base_path = Path(base_text)
-        if not base_path.is_absolute():
-            base_path = path.resolve().parent / base_path
-        try:
-            base_path = base_path.resolve()
-        except (OSError, ValueError) as error:
-            raise ConfigurationError(f"{context} base_path is invalid: {error}") from error
+        location_type = _text(item.get("type", "local"), f"{context} type").lower()
+
+        if location_type == "remote":
+            if not {"id", "host", "auth_key", "selectors"} <= item.keys():
+                raise ConfigurationError(f"{context} requires id, host, auth_key, and selectors.")
+            host = _text(item["host"], f"{context} host")
+            auth_key = _text(item["auth_key"], f"{context} auth_key")
+            tls_ca_cert: Path | None = None
+            if "tls_ca_cert" in item and item["tls_ca_cert"] is not None:
+                ca_text = _text(item["tls_ca_cert"], f"{context} tls_ca_cert")
+                tls_ca_cert = Path(ca_text)
+                if not tls_ca_cert.is_absolute():
+                    tls_ca_cert = path.resolve().parent / tls_ca_cert
+                if not tls_ca_cert.is_file():
+                    raise ConfigurationError(f"{context} tls_ca_cert file not found: {tls_ca_cert}")
+            insecure_skip_verify = item.get("insecure_skip_verify", False)
+            if not isinstance(insecure_skip_verify, bool):
+                raise ConfigurationError(f"{context} insecure_skip_verify must be a boolean.")
+            raw_timeout = item.get("timeout", 10.0)
+            if not isinstance(raw_timeout, (int, float)) or raw_timeout <= 0:
+                raise ConfigurationError(f"{context} timeout must be a positive number.")
+            timeout = float(raw_timeout)
+            base_text = item.get("base_path", f"remote://{location_id}")
+            base_path = Path(base_text) if isinstance(base_text, str) else Path(f"remote://{location_id}")
+        elif location_type == "local":
+            if not {"id", "base_path", "selectors"} <= item.keys():
+                raise ConfigurationError(f"{context} requires id, base_path, and selectors.")
+            base_text = _text(item["base_path"], f"{context} base_path")
+            if "\0" in base_text:
+                raise ConfigurationError(f"{context} base_path contains a null character.")
+            base_path = Path(base_text)
+            if not base_path.is_absolute():
+                base_path = path.resolve().parent / base_path
+            try:
+                base_path = base_path.resolve()
+            except (OSError, ValueError) as error:
+                raise ConfigurationError(f"{context} base_path is invalid: {error}") from error
+            host = None
+            auth_key = None
+            tls_ca_cert = None
+            insecure_skip_verify = False
+            timeout = 10.0
+        else:
+            raise ConfigurationError(f"{context} has unsupported type {location_type!r}.")
+
         patterns = item["selectors"]
         if not isinstance(patterns, list) or not patterns:
             raise ConfigurationError(f"{context} selectors must be a nonempty list.")
@@ -331,7 +379,19 @@ def load_configuration(config_path: str | Path | None = None) -> AppConfiguratio
             except (re.error, IndexError) as error:
                 raise ConfigurationError(f"{context} has an invalid rolled_files rule: {error}") from error
             rolled_files.append(RolledFileRule(pattern, log_file))
-        locations.append(LogLocation(location_id, name, base_path, tuple(selectors), tuple(rolled_files)))
+        locations.append(LogLocation(
+            id=location_id,
+            name=name,
+            base_path=base_path,
+            selectors=tuple(selectors),
+            rolled_files=tuple(rolled_files),
+            type=location_type,
+            host=host,
+            auth_key=auth_key,
+            tls_ca_cert=tls_ca_cert,
+            insecure_skip_verify=insecure_skip_verify,
+            timeout=timeout,
+        ))
         seen.add(location_id)
     return AppConfiguration(tuple(locations), socketio, line_buffer_size, auth)
 

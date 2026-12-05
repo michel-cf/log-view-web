@@ -1,0 +1,62 @@
+syntax = "proto3";
+
+package logview.remote;
+
+option go_package = "log-view-agent/proto;remoteproto";
+
+service RemoteLogService {
+  rpc ListFiles(ListFilesRequest) returns (ListFilesResponse);
+  rpc ReadSnapshot(ReadSnapshotRequest) returns (stream ReadSnapshotResponse);
+  rpc FollowLog(FollowLogRequest) returns (stream LogChunkResponse);
+  rpc GetStatus(StatusRequest) returns (StatusResponse);
+}
+
+message ListFilesRequest {
+  string path = 1;
+}
+
+message FileInfo {
+  string name = 1;
+  int64 size = 2;
+  int64 mod_time_ns = 3;
+  bool is_dir = 4;
+}
+
+message ListFilesResponse {
+  repeated FileInfo files = 1;
+}
+
+message ReadSnapshotRequest {
+  string filename = 1;
+  int32 line_limit = 2;
+  bool tail = 3;
+}
+
+message ReadSnapshotResponse {
+  repeated string lines = 1;
+  bool truncated = 2;
+  int64 total_lines = 3;
+}
+
+message FollowLogRequest {
+  string filename = 1;
+  int64 from_line = 2;
+  int32 line_limit = 3;
+}
+
+message LogChunkResponse {
+  repeated string lines = 1;
+  int64 total_lines = 2;
+  bool reset = 3;
+  int64 replace_from = 4;
+}
+
+message StatusRequest {}
+
+message StatusResponse {
+  string version = 1;
+  string os = 2;
+  string arch = 3;
+  string base_dir = 4;
+  int64 uptime_seconds = 5;
+}

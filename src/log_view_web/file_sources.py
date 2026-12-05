@@ -64,6 +64,10 @@ def _natural_key(file: SourceFile) -> tuple[tuple[int, str | int], ...]:
 
 
 def list_files(location: LogLocation) -> tuple[SourceFile, ...]:
+    if location.is_remote:
+        from .remote_client import list_remote_files
+        return list_remote_files(location)
+
     files: dict[str, SourceFile] = {}
     rolled: dict[str, list[SourceFile]] = {}
     for path in location.base_path.iterdir():
@@ -91,6 +95,8 @@ def list_files(location: LogLocation) -> tuple[SourceFile, ...]:
 def resolve_file(location: LogLocation, filename: str) -> Path:
     if not valid_filename(filename) or log_family(location, filename) is None:
         raise FileUnavailableError("The selected file is not allowed by this location.")
+    if location.is_remote:
+        return location.base_path / filename
     path = location.base_path / filename
     if _file_size(location, path) is None:
         raise FileUnavailableError("The selected file is not a regular file in this location.")

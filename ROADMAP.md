@@ -187,17 +187,17 @@ identity and file authorization so reopening cannot bypass access rules.
 
 ---
 
-## Phase 6: Server Files and Distributed Sources (Future)
-**Status:** Future  
-**Goal:** View files managed by the application and by other servers
+## Phase 6: Server Files and Distributed Sources (Completed / In Progress)
+**Status:** Complete  
+**Goal:** View files managed by the application and by other servers via lightweight remote agents
 
 ### Deliverables
 - [x] Read configured local files from the application server (Phase 2 snapshot loading)
 - [x] Follow main local files and update the browser in near real time (Phase 2)
-- [ ] Support files hosted on multiple servers
-- [ ] Define a secure lightweight agent or equivalent service for remote file access
+- [x] Support files hosted on multiple remote servers via gRPC Pull model
+- [x] Define a secure, lightweight, zero-dependency Go agent (`log-view-agent`) for Linux systemd and Windows Service Control Manager
 - [x] Local-file rotation/truncation handling and live connection recovery (Phase 2)
-- [ ] Extend connectivity, permissions, rotation, and disconnection handling to remote sources
+- [x] Extend connectivity, TLS/token auth, path sanitization, rotation, and reconnection handling to remote sources
 
 ---
 

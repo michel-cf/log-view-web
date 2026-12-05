@@ -23,6 +23,11 @@ class FileIdentity:
         return cls("server", os.path.normcase(str(path.resolve())))
 
     @classmethod
+    def remote(cls, location_id: str, filename: str) -> "FileIdentity":
+        clean_file = filename.replace("\\", "/").strip("/")
+        return cls("server", f"remote://{location_id}/{clean_file}")
+
+    @classmethod
     def upload(cls, filename: str) -> "FileIdentity":
         return cls("upload", filename.replace("\\", "/").rsplit("/", 1)[-1])
 

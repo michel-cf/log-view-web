@@ -110,6 +110,68 @@ def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> So
         with lock:
             subscriptions[sid] = stopped
 
+        def follow_remote() -> None:
+            from .remote_client import RemoteLogClient, RemoteError, RemoteAuthenticationError, RemotePermissionError
+            from .log_reader import LogLine, TailUpdate
+            from .log_parser import parse_log_line
+
+            completed = 0
+
+            try:
+                with RemoteLogClient(location) as client:
+                    stream = client.stream_tail(
+                        filename, from_line=0, line_limit=line_buffer_size, cancel_event=stopped
+                    )
+                    for chunk in stream:
+                        if stopped.is_set():
+                            break
+                        if not authorized(token):
+                            expire(sid)
+                            return
+                        if chunk.reset:
+                            completed = 0
+                        replace_from = (
+                            chunk.replace_from
+                            if chunk.replace_from > 0
+                            else (1 if chunk.reset else completed + 1)
+                        )
+                        parsed_lines = [
+                            LogLine(replace_from + i, text, parse_log_line(text, parser))
+                            for i, text in enumerate(chunk.lines)
+                        ]
+                        if parsed_lines:
+                            completed = parsed_lines[-1].number
+
+                        total = chunk.total_lines if chunk.total_lines > 0 else completed
+                        emitted_lines = parsed_lines[-line_buffer_size:]
+                        if emitted_lines and not (chunk.reset or replace_from == 1):
+                            emitted_lines = [line for line in emitted_lines if line.number >= replace_from]
+
+                        update = TailUpdate(
+                            tuple(emitted_lines),
+                            total,
+                            chunk.reset,
+                            replace_from,
+                            line_buffer_size,
+                        )
+                        if not stopped.is_set():
+                            socketio.emit("tail_update", {
+                                **update.to_dict(), "subscription": subscription,
+                            }, to=sid)
+            except (RemoteAuthenticationError, RemotePermissionError) as error:
+                if not stopped.is_set():
+                    report(f"Remote access denied: {error}")
+            except RemoteError as error:
+                if not stopped.is_set():
+                    report(f"Remote live tail error: {error}. Reload the file to retry.")
+            except Exception as error:
+                if not stopped.is_set():
+                    report(f"Live tail stopped: {error}. Reload the file to retry.")
+            finally:
+                with lock:
+                    if subscriptions.get(sid) is stopped:
+                        subscriptions.pop(sid)
+
         def follow() -> None:
             reader = TailReader(parser, line_buffer_size)
             unavailable = False
@@ -147,6 +209,9 @@ def init_live(app: Flask, settings: SocketIOSettings = SocketIOSettings()) -> So
                     if subscriptions.get(sid) is stopped:
                         subscriptions.pop(sid)
 
-        socketio.start_background_task(follow)
+        if location.is_remote:
+            socketio.start_background_task(follow_remote)
+        else:
+            socketio.start_background_task(follow)
 
     return socketio

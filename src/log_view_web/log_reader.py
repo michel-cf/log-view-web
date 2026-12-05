@@ -286,3 +286,41 @@ def read_log(
         parser_format=parser.id,
         line_buffer_size=line_limit,
     )
+
+
+def read_remote_log(
+    location: object,
+    filename: str,
+    *,
+    parser_format: str | ParserFormat = DEFAULT_FORMAT,
+    line_limit: int = LINE_BUFFER_SIZE,
+    tail: bool = False,
+) -> LogView:
+    from .config import LogLocation
+    from .remote_client import fetch_remote_snapshot
+
+    assert isinstance(location, LogLocation)
+    line_limit = validate_line_buffer_size(line_limit)
+    parser = resolve_parser(parser_format)
+    raw_lines, truncated, total_lines = fetch_remote_snapshot(
+        location, filename, line_limit=line_limit, tail=tail,
+    )
+    start_num = (total_lines - len(raw_lines) + 1) if (tail and truncated) else 1
+    if start_num < 1:
+        start_num = 1
+    buffered_lines = [
+        LogLine(
+            number=idx,
+            text=line,
+            parsed=parse_log_line(line, parser),
+        )
+        for idx, line in enumerate(raw_lines, start=start_num)
+    ]
+    return LogView(
+        filename=filename,
+        lines=tuple(buffered_lines),
+        truncated=truncated,
+        total_lines=total_lines,
+        parser_format=parser.id,
+        line_buffer_size=line_limit,
+    )

@@ -16,8 +16,15 @@ from .auth import (
 )
 from .config import ConfigurationError, LogLocation
 from .file_sources import FileUnavailableError, is_live_file, list_files, log_family, resolve_file, valid_filename
-from .log_reader import LogView, read_log_file, read_log_path, validate_line_buffer_size
+from .log_reader import LogView, read_log_file, read_log_path, read_remote_log, validate_line_buffer_size
 from .log_parser import parser_definition, parse_log_line
+from .remote_client import (
+    RemoteAuthenticationError,
+    RemoteConnectionError,
+    RemoteError,
+    RemoteNotFoundError,
+    RemotePermissionError,
+)
 from .settings import FileIdentity, FileSettings, SettingsError, SettingsStore
 from .saved_filters import validate_tree
 from .passwords import MAX_PASSWORD_LENGTH, verify_password
@@ -261,6 +268,9 @@ def _filter_target(source: object, scope: str) -> FileIdentity:
     family = log_family(location, filename)
     if family is None:
         raise ValueError("The file is not allowed by this location.")
+    if location.is_remote:
+        target_name = family if scope == "family" else filename
+        return FileIdentity.remote(location.id, target_name)
     return FileIdentity.server(location.base_path / (family if scope == "family" else filename))
 
 
@@ -420,6 +430,8 @@ def get_locations():
             files = list_files(location)
         except OSError:
             error = "This location could not be listed. Check its path and read permissions."
+        except RemoteError as remote_error:
+            error = f"Remote location error: {remote_error}"
         except ConfigurationError as configuration_error:
             error = str(configuration_error)
         result.append({
@@ -451,7 +463,13 @@ def load_location_log(location_id: str):
         family = log_family(location, payload["filename"])
         if family is None:
             raise FileUnavailableError("The selected file no longer matches this location.")
-        identity = FileIdentity.server(location.base_path / family)
+        if location.is_remote:
+            identity = FileIdentity.remote(location.id, family)
+            file_identity = FileIdentity.remote(location.id, payload["filename"])
+        else:
+            identity = FileIdentity.server(location.base_path / family)
+            file_identity = FileIdentity.server(path)
+
         saved = _settings().get_file_settings(identity, _default_line_buffer_size())
         parser_format = (
             payload["parser_format"]
@@ -462,11 +480,26 @@ def load_location_log(location_id: str):
             if "line_buffer_size" in payload else saved.line_buffer_size
         )
         live = is_live_file(location, payload["filename"])
-        view = read_log_path(
-            path, _settings().get_parser(parser_format), live, line_buffer_size,
-        )
-    except (FileUnavailableError, FileNotFoundError, NotADirectoryError):
+        if location.is_remote:
+            view = read_remote_log(
+                location,
+                payload["filename"],
+                parser_format=_settings().get_parser(parser_format),
+                line_limit=line_buffer_size,
+                tail=live,
+            )
+        else:
+            view = read_log_path(
+                path, _settings().get_parser(parser_format), live, line_buffer_size,
+            )
+    except (FileUnavailableError, FileNotFoundError, NotADirectoryError, RemoteNotFoundError):
         return jsonify({"error": "The selected file is unavailable or not allowed by this location."}), 404
+    except (RemoteAuthenticationError, RemotePermissionError) as error:
+        return jsonify({"error": f"Remote access denied: {error}"}), 403
+    except RemoteConnectionError as error:
+        return jsonify({"error": f"Remote agent connection error: {error}"}), 503
+    except RemoteError as error:
+        return jsonify({"error": f"Remote error: {error}"}), 400
     except UnicodeDecodeError:
         return jsonify({"error": "The selected file is not valid UTF-8 text."}), 400
     except ValueError as error:
@@ -477,4 +510,4 @@ def load_location_log(location_id: str):
         _settings().save_file_settings(
             identity, FileSettings(parser_format, line_buffer_size), _default_line_buffer_size(),
         )
-    return _replace_view(view, FileIdentity.server(path), identity, live=live)
+    return _replace_view(view, file_identity, identity, live=live)

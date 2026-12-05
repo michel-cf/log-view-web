@@ -9,20 +9,25 @@ This guide explains how to use the **Log View Web** browser interface to view, t
 1. [Accessing the Viewer & Signing In](#accessing-the-viewer--signing-in)
 2. [Browsing & Loading Log Files](#browsing--loading-log-files)
    - [Configured Server Locations](#configured-server-locations)
+   - [Remote Agent Locations](#remote-agent-locations)
    - [Uploading Local Log Files](#uploading-local-log-files)
    - [Rolled and Compressed Files](#rolled-and-compressed-files)
-3. [Live Tailing & Auto-Scroll](#live-tailing--auto-scroll)
-4. [Log Parsing & Buffer Settings](#log-parsing--buffer-settings)
+3. [Remote Log Reading Agent Setup](#remote-log-reading-agent-setup)
+   - [Running the Go Agent](#running-the-go-agent)
+   - [Installing as a Daemon / Service](#installing-as-a-daemon--service)
+   - [Configuring Remote Locations](#configuring-remote-locations)
+4. [Live Tailing & Auto-Scroll](#live-tailing--auto-scroll)
+5. [Log Parsing & Buffer Settings](#log-parsing--buffer-settings)
    - [Default Parsing Formats](#default-parsing-formats)
    - [Configuring Per-File Settings](#configuring-per-file-settings)
    - [Creating Custom Parsing Formats](#creating-custom-parsing-formats)
    - [Live Parser Preview & Testing](#live-parser-preview--testing)
-5. [Searching & Filtering Logs](#searching--filtering-logs)
+6. [Searching & Filtering Logs](#searching--filtering-logs)
    - [Adding Field Filters](#adding-field-filters)
    - [Message Search Modes](#message-search-modes)
    - [Tree-Based Logic (AND / OR Groups)](#tree-based-logic-and--or-groups)
    - [Multiline Entries and Stack Traces](#multiline-entries-and-stack-traces)
-6. [Saved Filters & URL Bookmarks](#saved-filters--url-bookmarks)
+7. [Saved Filters & URL Bookmarks](#saved-filters--url-bookmarks)
    - [Saving and Scoping Filter Trees](#saving-and-scoping-filter-trees)
    - [Draft Recovery & URL Sharing](#draft-recovery--url-sharing)
    - [Managing Saved Filters](#managing-saved-filters)
@@ -69,6 +74,11 @@ The **Files** sidebar on the left displays all available log files and upload op
 - **Select File:** Click on any filename to load its contents into the main viewer.
 - **Refresh Files:** Click the **Refresh files** button above the sidebar to rescan server directories for newly added, removed, or resized files.
 
+### Remote Agent Locations
+
+- **Remote Nodes:** Locations configured with `type: remote` connect to remote target hosts running the lightweight `log-view-agent`.
+- **Seamless Interaction:** Remote files appear in the sidebar with sizes, rolled file hierarchies, snapshot browsing, and live tailing identical to local files.
+
 ### Uploading Local Log Files
 
 1. Click **Upload file** at the top of the sidebar.
@@ -80,6 +90,69 @@ The **Files** sidebar on the left displays all available log files and upload op
 
 - **Rolled Snapshots:** Logs with configured rollover rules display an expandable **Rolled files (N)** list directly beneath the active log. Click any rolled file to view that historical snapshot.
 - **Compressed Archives:** The viewer natively decompresses and streams `.gz`, `.tar.gz`, and `.tgz` files (up to 256 MiB decompressed). No manual extraction is needed.
+
+---
+
+## Remote Log Reading Agent Setup
+
+Log View Web supports reading logs from remote Linux and Windows machines using a zero-dependency, standalone Go agent (`log-view-agent`).
+
+### Running the Go Agent
+
+Download or build the `log-view-agent` binary and launch it on the target host:
+
+```bash
+# Foreground execution with token authentication and restricted base directory
+log-view-agent --listen 0.0.0.0:50051 --auth-key "your-secure-token" --base-dir "/var/log"
+```
+
+Available flags:
+- `--listen`: TCP listen address (default `0.0.0.0:50051`).
+- `--auth-key`: Shared token or API key required for all incoming gRPC connections.
+- `--base-dir`: Restricts file access strictly to this directory tree, defending against path traversal.
+- `--tls-cert` / `--tls-key`: Optional custom PEM certificate and private key. If omitted, self-signed TLS certificates are automatically generated.
+- `--insecure`: Enable unencrypted plaintext gRPC (for testing/development only).
+
+### Installing as a Daemon / Service
+
+The agent includes built-in service lifecycle commands for Linux (systemd) and Windows (Service Control Manager):
+
+```bash
+# Register as a background service
+sudo ./log-view-agent --listen 0.0.0.0:50051 --auth-key "secret" --base-dir "/var/log" service install
+
+# Start the service
+sudo ./log-view-agent service start
+
+# Check service status
+sudo ./log-view-agent service status
+
+# Stop or uninstall the service
+sudo ./log-view-agent service stop
+sudo ./log-view-agent service uninstall
+```
+
+### Configuring Remote Locations
+
+In your central `log-view-web.yaml`, add remote location entries:
+
+```yaml
+locations:
+  - id: app-server-1
+    name: Production App Server 1
+    type: remote
+    host: '192.168.1.100:50051'
+    auth_key: 'your-secure-token'
+    insecure_skip_verify: true # Allows self-signed agent TLS in private networks
+    timeout: 10.0
+    selectors:
+      - '.*\.log'
+    rolled_files:
+      - pattern: '(?P<base>.+\.log)\.\d+(?:\.gz|\.tar\.gz)?'
+        log_file: '\g<base>'
+```
+
+All log parsing formats, filters, and Socket.IO broadcasts remain centrally managed on the Log View Web server.
 
 ---
 

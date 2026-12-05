@@ -11,6 +11,7 @@ locations: []
 
 # Add locations in this form:
 # locations:
+#   # Example 1: Local file system location
 #   - id: application
 #     # Optional display name; defaults to id.
 #     name: Application logs
@@ -22,6 +23,23 @@ locations: []
 #     rolled_files:
 #       - pattern: '(?P<stem>.+)\.\d{4}-\d{2}-\d{2}\.log(?:\.gz|\.tar\.gz)?'
 #         log_file: '\g<stem>.log'
+#       - pattern: '(?P<base>.+\.log)\.\d+(?:\.gz|\.tar\.gz)?'
+#         log_file: '\g<base>'
+#
+#   # Example 2: Remote system log reading agent location (gRPC)
+#   - id: remote-node-1
+#     name: Production App Server 1
+#     type: remote
+#     host: '192.168.1.100:50051'
+#     auth_key: 'your-secure-agent-auth-token'
+#     # Optional custom TLS CA certificate path; if omitted, standard CA or auto-TLS is used:
+#     # tls_ca_cert: 'certs/agent-ca.crt'
+#     # Optional skip CA verification for self-signed certificates in private networks:
+#     insecure_skip_verify: true
+#     timeout: 10.0
+#     selectors:
+#       - '.*\.log'
+#     rolled_files:
 #       - pattern: '(?P<base>.+\.log)\.\d+(?:\.gz|\.tar\.gz)?'
 #         log_file: '\g<base>'
 #
