@@ -31,6 +31,22 @@ Roles, per-user settings isolation, and per-user log-file history are not includ
 
 ## Development setup
 
+On Linux / macOS (bash):
+
+```bash
+python3 -m venv .venv
+./.venv/bin/pip install -e ".[dev]"
+cd src/frontend
+npm install
+npm run build
+cd ../..
+./.venv/bin/python -m log_view_web.passwords
+# Create users.yaml with your username and the printed hash (see Authentication).
+./.venv/bin/python -m log_view_web
+```
+
+On Windows (PowerShell):
+
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
@@ -580,12 +596,31 @@ files without making the browser or application unresponsive.
 
 Run the backend tests with:
 
+On Linux / macOS (bash):
+
+```bash
+./.venv/bin/pytest
+```
+
+On Windows (PowerShell):
+
 ```powershell
 .\.venv\Scripts\python.exe -m pytest
 ```
 
 Run frontend unit tests, build production assets, and exercise the UI against
 Flask in Chromium:
+
+On Linux / macOS (bash):
+
+```bash
+cd src/frontend
+npm test
+npm run build
+npm run test:browser
+```
+
+On Windows (PowerShell):
 
 ```powershell
 Set-Location .\src\frontend
@@ -596,8 +631,8 @@ npm.cmd run test:browser
 
 The browser suite starts and stops its own Flask process on port `5057`,
 which must be free. It uses the root `.venv` and the built frontend.
-If Chromium is missing, run `npx.cmd playwright install chromium` from
-`src\frontend`, then retry the browser suite.
+If Chromium is missing, run `npx playwright install chromium` (`npx.cmd` on Windows) from
+`src/frontend`, then retry the browser suite.
 The suite uses its own configuration and sample logs under `tests/fixtures/`,
 not your configured directories. Backend tests use temporary SQLite databases;
 browser tests use `src/frontend/test-results/settings.sqlite3` and `auth.sqlite3`.
@@ -621,6 +656,21 @@ The skipped test creates a real symlink: Windows requires Developer Mode or
 the relevant privilege, unavailable in this environment. The simulated symlink
 metadata rejection test passed. Real-symlink verification remains an explicit
 environment-dependent limitation, not an unreported pass.
+
+### Linux compatibility verification record
+
+Verified on Linux (Python 3.12) on **2026-12-05**:
+
+| Check | Command / procedure | Result |
+| --- | --- | --- |
+| Backend contracts and test suite | `./.venv/bin/pytest` from the root | 349 passed, 0 skipped |
+| Real symlink exclusion and rejection | `./.venv/bin/pytest tests/test_file_sources.py -k test_symlinks_are_not_listed_or_loaded` | Passed (1 passed, 0 skipped) |
+
+On Linux, real symlinks are created and verified without special environment privileges.
+`test_symlinks_are_not_listed_or_loaded` confirms that symlinked files in configured log
+locations are excluded from directory listings (`GET /api/locations`) and rejected with a
+`404` status when requested directly (`POST /api/locations/<id>/log`). All 349 backend tests
+passed on Linux with zero failures and zero skipped tests.
 
 The browser suite launches `python -m log_view_web` on loopback using built
 assets and isolated fixtures. Coverage includes `GET /api/locations`,

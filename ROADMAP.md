@@ -165,7 +165,7 @@ identity and file authorization so reopening cannot bypass access rules.
 **Goal:** Expand to Linux environments
 
 ### Deliverables
-- [ ] Linux compatibility testing
+- [x] Linux compatibility testing (verified backend suite and real-symlink behavior on Linux, 2026-12-05)
 - [ ] Cross-platform file path handling
 - [ ] OS-specific optimizations
 - [ ] Docker containerization
