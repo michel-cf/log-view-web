@@ -7,6 +7,7 @@ name = "log-view-web"
 version = "0.1.0"
 description = "A lightweight browser-based plain-text log viewer"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.12"
 dependencies = [
     "click>=8.1,<9",

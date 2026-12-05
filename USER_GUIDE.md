@@ -1,0 +1,189 @@
+# User Guide
+
+This guide explains how to use the **Log View Web** browser interface to view, tail, search, filter, and parse log files.
+
+---
+
+## Table of Contents
+
+1. [Accessing the Viewer & Signing In](#accessing-the-viewer--signing-in)
+2. [Browsing & Loading Log Files](#browsing--loading-log-files)
+   - [Configured Server Locations](#configured-server-locations)
+   - [Uploading Local Log Files](#uploading-local-log-files)
+   - [Rolled and Compressed Files](#rolled-and-compressed-files)
+3. [Live Tailing & Auto-Scroll](#live-tailing--auto-scroll)
+4. [Log Parsing & Buffer Settings](#log-parsing--buffer-settings)
+   - [Default Parsing Formats](#default-parsing-formats)
+   - [Configuring Per-File Settings](#configuring-per-file-settings)
+   - [Creating Custom Parsing Formats](#creating-custom-parsing-formats)
+   - [Live Parser Preview & Testing](#live-parser-preview--testing)
+5. [Searching & Filtering Logs](#searching--filtering-logs)
+   - [Adding Field Filters](#adding-field-filters)
+   - [Message Search Modes](#message-search-modes)
+   - [Tree-Based Logic (AND / OR Groups)](#tree-based-logic-and--or-groups)
+   - [Multiline Entries and Stack Traces](#multiline-entries-and-stack-traces)
+6. [Saved Filters & URL Bookmarks](#saved-filters--url-bookmarks)
+   - [Saving and Scoping Filter Trees](#saving-and-scoping-filter-trees)
+   - [Draft Recovery & URL Sharing](#draft-recovery--url-sharing)
+   - [Managing Saved Filters](#managing-saved-filters)
+
+---
+
+## Accessing the Viewer & Signing In
+
+1. Open the application URL in your browser (by default: `http://127.0.0.1:5000`).
+2. Enter your **Username** and **Password** as configured in `users.yaml`.
+3. Click **Sign in**.
+
+> **Session Security:**
+> - Sessions are valid for **8 hours**.
+> - Click **Sign out** in the top navigation bar at any time to invalidate your session.
+> - Multiple failed login attempts trigger an IP-based rate limit.
+
+---
+
+## Browsing & Loading Log Files
+
+The **Files** sidebar on the left displays all available log files and upload options.
+
+### Configured Server Locations
+
+- **Expand Folders:** Click on any location header to view the matching log files located in that directory on the server.
+- **Select File:** Click on any filename to load its contents into the main viewer.
+- **Refresh Files:** Click the **Refresh files** button above the sidebar to rescan server directories for newly added, removed, or resized files.
+
+### Uploading Local Log Files
+
+1. Click **Upload file** at the top of the sidebar.
+2. Select a plain-text log file or compressed archive from your local machine.
+3. Click **Load log**.
+4. The file will be loaded into the viewer as a static snapshot.
+
+### Rolled and Compressed Files
+
+- **Rolled Snapshots:** Logs with configured rollover rules display an expandable **Rolled files (N)** list directly beneath the active log. Click any rolled file to view that historical snapshot.
+- **Compressed Archives:** The viewer natively decompresses and streams `.gz`, `.tar.gz`, and `.tgz` files (up to 256 MiB decompressed). No manual extraction is needed.
+
+---
+
+## Live Tailing & Auto-Scroll
+
+When you open an active, uncompressed server log file, the viewer automatically establishes a real-time WebSocket connection to stream new lines as they are written:
+
+- **Near Real-Time Updates:** New log lines appear instantly without refreshing the page.
+- **Auto-scroll Toggle:** Located in the top control bar.
+  - **On (Default):** The viewer automatically scrolls to the bottom as new lines arrive.
+  - **Off:** Freezes the scroll position so you can inspect historical lines while new lines continue buffering in the background.
+- **Log Rotation & Truncation:** If a file is rotated or truncated by the server, the live tail detects the change and seamlessly resumes.
+- **Dynamic Filtering:** Active filters automatically evaluate new incoming lines in real time.
+
+---
+
+## Log Parsing & Buffer Settings
+
+### Default Parsing Formats
+
+The viewer includes three built-in parser formats:
+
+| Format Name | Expected Layout Example |
+| --- | --- |
+| **Default (with database)** | `2026-04-10T15:31:35,693 [worker-1] INFO example.Logger (Main) - Message` |
+| **Without database** | `2026-04-10T15:31:35,693 [worker-1] INFO example.Logger - Message` |
+| **With transaction ID** | `2026-05-29T11:07:53,483 [main] INFO txId=0e75bd46-f33f-489b-a7b1-ddd0a96b8ff1 example.Logger - Message` |
+
+Parsed fields (Timestamp, Thread, Level, Class, Database, Transaction ID) are displayed in dedicated columns with color-coded severity badges (`INFO`, `WARN`, `ERROR`, `DEBUG`, etc.). Unmatched lines remain visible as plain text.
+
+### Configuring Per-File Settings
+
+1. Load a log file.
+2. Click **Configure current log file** in the top navigation.
+3. Choose the appropriate **Parsing format for this file**.
+4. Adjust the **Buffered lines for this file** (default is 10,000 lines; up to 1,000,000 lines).
+5. Click **Save and apply settings**.
+
+Settings are persisted in SQLite and automatically restored whenever that file (or its rolled versions) is opened.
+
+### Creating Custom Parsing Formats
+
+1. Click **Configuration** in the top navigation bar.
+2. In the **Parser formats** tab, click **New parser** (or **Clone parser** from an existing one).
+3. Specify a unique **Parser name**.
+4. Define a regular expression with Python-style named capture groups. The `(?P<message>.*)` group is required. Optional groups include:
+   - `(?P<date_time>...)`
+   - `(?P<thread>...)`
+   - `(?P<level>...)`
+   - `(?P<class_name>...)`
+   - `(?P<database>...)`
+   - `(?P<transaction_id>...)`
+5. Specify a **Timestamp format** using `strptime` directives (e.g. `%Y/%m/%d %H:%M:%S,%f %Z`).
+6. Click **Save parser**.
+
+### Live Parser Preview & Testing
+
+Inside the parser configuration modal:
+- The **Live parser test** automatically parses the first 10 lines of the currently loaded log file.
+- You can paste custom log samples into the text area to immediately verify regex extraction and timestamp parsing with real-time feedback.
+
+---
+
+## Searching & Filtering Logs
+
+Click **Add filter** above the log view table to open the filter builder.
+
+### Adding Field Filters
+
+Select any parsed field to filter on specific values:
+- **Level:** `Equals` (e.g., `ERROR`, `WARN`).
+- **Date-Time:** `Between`, `After`, `Before` (format: `YYYY-MM-DDTHH:MM:SS,mmm`).
+- **Thread / Class / Database / Transaction ID:** `Equals`, `Contains`, `Starts with`, `Ends with`.
+
+### Message Search Modes
+
+When filtering the **Message** field, choose one of three search modes:
+
+1. **Contains:** Exact literal substring matching (e.g., `Connection reset`).
+2. **Wildcard:** Pattern matching using `*` (zero or more characters) and `?` (single character) (e.g., `*timeout*` or `user_?`).
+3. **Regular expression:** JavaScript-compatible regular expression (e.g., `(NullPointer|IllegalArgument)Exception`).
+
+> **Note:** Message searches evaluate both parsed log entries and unparsed plain-text lines.
+
+### Tree-Based Logic (AND / OR Groups)
+
+Build complex query trees directly in the visual builder:
+- **OR Groups (Siblings):** Filters placed at the same level match if *any* condition is met.
+- **AND Groups (Children):** Click **Add child (AND)** on any filter to nest conditions that must *all* match.
+- **Manage Branches:** Clone, reorder, temporarily disable (toggle checkbox), or delete individual filter branches.
+- Click **Apply** to run the filter over the buffered lines. Click **Clear** to remove all active filters.
+
+### Multiline Entries and Stack Traces
+
+The viewer groups unparsed continuation lines (such as Java stack traces or multiline error dumps) with their preceding header entry:
+- Searching or filtering on any header field or message substring displays the entire entry, including all continuation lines.
+- Original line numbers and physical formatting are preserved.
+
+---
+
+## Saved Filters & URL Bookmarks
+
+### Saving and Scoping Filter Trees
+
+1. Build your filter tree and click **Save filter tree**.
+2. Enter a descriptive **Filter name**.
+3. Choose the appropriate **Scope**:
+   - **Only this file:** Available only when viewing this exact log file.
+   - **Main file and all rolled versions:** Available across the main log and all its historical rolled archives.
+   - **All log files:** Available globally across any log file or upload.
+4. Click **Save**.
+
+### Draft Recovery & URL Sharing
+
+- **Shareable URLs:** Loading a file and selecting a saved filter updates the browser URL with query parameters (e.g., `?location=app&file=server.log&filter=error-investigation`). Bookmarking or sharing this link restores the exact file and filter tree.
+- **Local Draft Recovery:** Unsaved filter modifications are automatically saved to your browser's local storage. Refreshing or reopening the page seamlessly restores your in-progress draft.
+- **Revert to Saved Version:** If you modify a saved filter draft, click **Revert to saved version** to discard unsaved edits and restore the original saved definition.
+
+### Managing Saved Filters
+
+Click **Manage saved filters** in the filter bar to:
+- Browse all saved filter definitions across all scopes.
+- Edit names, change scopes, or modify filter expressions.
+- Delete obsolete filters.
