@@ -4,9 +4,16 @@ import secrets
 from threading import Lock
 from uuid import uuid4
 
-from flask import Blueprint, current_app, g, jsonify, request, send_from_directory
+from flask import Blueprint, current_app, g, jsonify, redirect, request, send_from_directory
 
-from .auth import AuthenticationError, AuthStore, COOKIE_NAME, SESSION_SECONDS
+from .auth import (
+    AuthenticationError,
+    AuthProviderManager,
+    AuthStore,
+    COOKIE_NAME,
+    SESSION_SECONDS,
+    UserIdentity,
+)
 from .config import ConfigurationError, LogLocation
 from .file_sources import FileUnavailableError, is_live_file, list_files, log_family, resolve_file, valid_filename
 from .log_reader import LogView, read_log_file, read_log_path, validate_line_buffer_size
@@ -25,6 +32,10 @@ def _auth() -> AuthStore:
     return current_app.extensions["auth_store"]
 
 
+def _auth_manager() -> AuthProviderManager:
+    return current_app.extensions["auth_manager"]
+
+
 @api.app_errorhandler(AuthenticationError)
 def authentication_error(error: AuthenticationError):
     current_app.logger.error("Authentication operation failed", exc_info=True)
@@ -37,9 +48,16 @@ def require_authentication():
     if request.endpoint in {"static", "api.index"} and request.method in {"GET", "HEAD"}:
         return None
     g.login = _auth().get(request.cookies.get(COOKIE_NAME))
-    public = request.endpoint in {"api.auth_session", "api.login"}
+    public = request.endpoint in {
+        "api.auth_session", "api.login", "api.auth_providers",
+        "api.oauth_login", "api.oauth_callback",
+    }
     if not public and (g.login is None or g.login.username is None):
-        return jsonify({"error": "Authentication required."}), 401
+        if _auth().is_anonymous:
+            token, g.login = _auth().create("anonymous", request.cookies.get(COOKIE_NAME), provider="anonymous")
+            g.new_session_token = token
+        else:
+            return jsonify({"error": "Authentication required."}), 401
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         csrf = request.headers.get("X-CSRF-Token", "")
         if g.login is None or not secrets.compare_digest(csrf.encode("utf-8"), g.login.csrf_token.encode("ascii")):
@@ -53,12 +71,29 @@ def authentication_headers(response):
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["Referrer-Policy"] = "same-origin"
     response.headers["X-Frame-Options"] = "DENY"
+    new_token = getattr(g, "new_session_token", None)
+    if new_token:
+        response.set_cookie(
+            COOKIE_NAME, new_token, httponly=True, secure=current_app.config["AUTH_COOKIE_SECURE"],
+            samesite="Lax", max_age=SESSION_SECONDS, path="/",
+        )
     return response
 
 
-def _session_response(username: str | None, encoded: str | None = None):
-    token, login_session = _auth().create(username, request.cookies.get(COOKIE_NAME), encoded=encoded)
-    response = jsonify({"username": username, "csrf_token": login_session.csrf_token})
+def _session_response(
+    username: str | None,
+    encoded: str | None = None,
+    provider: str | None = None,
+):
+    token, login_session = _auth().create(
+        username, request.cookies.get(COOKIE_NAME), encoded=encoded, provider=provider,
+    )
+    is_anon = bool(_auth().is_anonymous and username == "anonymous")
+    response = jsonify({
+        "username": username,
+        "csrf_token": login_session.csrf_token,
+        "anonymous": is_anon,
+    })
     response.set_cookie(
         COOKIE_NAME, token, httponly=True, secure=current_app.config["AUTH_COOKIE_SECURE"],
         samesite="Lax", max_age=SESSION_SECONDS if username is not None else 600, path="/",
@@ -66,11 +101,27 @@ def _session_response(username: str | None, encoded: str | None = None):
     return response
 
 
+@api.get("/api/auth/providers")
+def auth_providers():
+    manager = _auth_manager()
+    return jsonify({
+        "anonymous": _auth().is_anonymous,
+        "password_auth": manager.has_password_auth(),
+        "sso_providers": manager.get_sso_providers(),
+    })
+
+
 @api.get("/api/auth/session")
 def auth_session():
-    if g.login is None:
+    if g.login is None or (_auth().is_anonymous and g.login.username is None):
+        if _auth().is_anonymous:
+            return _session_response("anonymous", provider="anonymous")
         return _session_response(None)
-    return jsonify({"username": g.login.username, "csrf_token": g.login.csrf_token})
+    return jsonify({
+        "username": g.login.username,
+        "csrf_token": g.login.csrf_token,
+        "anonymous": bool(_auth().is_anonymous and g.login.username == "anonymous"),
+    })
 
 
 @api.post("/api/auth/login")
@@ -87,12 +138,63 @@ def login():
         or not isinstance(payload["password"], str) or not 1 <= len(payload["password"]) <= MAX_PASSWORD_LENGTH
     ):
         return jsonify({"error": "Provide a username and password."}), 400
-    encoded = _auth().users.get(payload["username"])
-    matches = verify_password(payload["password"], encoded or _auth().dummy_password)
-    if not matches or encoded is None:
+    manager = _auth_manager()
+    identity = manager.authenticate_credentials(payload["username"], payload["password"])
+    if identity is None:
         return jsonify({"error": "Invalid username or password."}), 401
     _auth().clear_attempts(request.remote_addr or "unknown")
-    return _session_response(payload["username"], encoded)
+    return _session_response(identity.username, encoded=identity.encoded_credential, provider=identity.provider)
+
+
+@api.get("/api/auth/oauth/login")
+def oauth_login():
+    provider_id = request.args.get("provider")
+    if not provider_id:
+        return jsonify({"error": "Missing provider parameter."}), 400
+    provider = _auth_manager().get_provider(provider_id)
+    if provider is None or not provider.is_sso:
+        return jsonify({"error": "Unknown or unsupported SSO provider."}), 404
+
+    state = secrets.token_urlsafe(32)
+    nonce = secrets.token_urlsafe(32)
+    _auth().store_oauth_state(state, provider_id, nonce)
+
+    redirect_uri = request.host_url.rstrip("/") + "/api/auth/oauth/callback"
+    auth_url = provider.get_authorization_url(redirect_uri, state, nonce)
+    return redirect(auth_url, code=302)
+
+
+@api.get("/api/auth/oauth/callback")
+def oauth_callback():
+    error = request.args.get("error")
+    if error:
+        error_description = request.args.get("error_description", error)
+        return jsonify({"error": f"OAuth authorization failed: {error_description}"}), 400
+
+    state = request.args.get("state")
+    code = request.args.get("code")
+    if not state or not code:
+        return jsonify({"error": "Missing code or state parameter."}), 400
+
+    state_data = _auth().pop_oauth_state(state)
+    if state_data is None:
+        return jsonify({"error": "Invalid or expired OAuth state."}), 400
+
+    provider_id, nonce = state_data
+    provider = _auth_manager().get_provider(provider_id)
+    if provider is None or not provider.is_sso:
+        return jsonify({"error": "Unknown SSO provider."}), 400
+
+    redirect_uri = request.host_url.rstrip("/") + "/api/auth/oauth/callback"
+    identity = provider.validate_callback(code, redirect_uri, nonce=nonce)
+    token, _ = _auth().create(identity.username, request.cookies.get(COOKIE_NAME), provider=identity.provider)
+
+    response = redirect("/", code=302)
+    response.set_cookie(
+        COOKIE_NAME, token, httponly=True, secure=current_app.config["AUTH_COOKIE_SECURE"],
+        samesite="Lax", max_age=SESSION_SECONDS, path="/",
+    )
+    return response
 
 
 @api.post("/api/auth/logout")

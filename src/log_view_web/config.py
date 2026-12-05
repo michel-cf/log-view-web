@@ -63,10 +63,58 @@ class SocketIOSettings:
 
 
 @dataclass(frozen=True, slots=True)
+class LocalAuthConfig:
+    id: str = "local"
+    name: str = "Local"
+    type: str = "local"
+    users_file: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LdapAuthConfig:
+    server_url: str
+    id: str = "ldap"
+    name: str = "LDAP"
+    type: str = "ldap"
+    bind_dn_template: str | None = None
+    search_base: str | None = None
+    search_filter: str = "(uid={username})"
+    bind_user_dn: str | None = None
+    bind_password: str | None = None
+    use_tls: bool = False
+    start_tls: bool = False
+    timeout: float = 5.0
+
+
+@dataclass(frozen=True, slots=True)
+class OidcAuthConfig:
+    client_id: str
+    client_secret: str
+    id: str = "entraid"
+    name: str = "Entra ID"
+    type: str = "oidc"
+    tenant_id: str | None = None
+    discovery_url: str | None = None
+    redirect_uri: str | None = None
+    scope: str = "openid profile email"
+
+
+AuthProviderConfig = LocalAuthConfig | LdapAuthConfig | OidcAuthConfig
+
+
+@dataclass(frozen=True, slots=True)
+class AuthSettings:
+    providers: tuple[AuthProviderConfig, ...] = ()
+    cookie_secure: bool | None = None
+    anonymous: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class AppConfiguration:
     locations: tuple[LogLocation, ...] = ()
     socketio: SocketIOSettings = SocketIOSettings()
     line_buffer_size: int = LINE_BUFFER_SIZE
+    auth: AuthSettings = AuthSettings()
 
 
 def _socketio_settings(value: object) -> SocketIOSettings:
@@ -86,6 +134,116 @@ def _socketio_settings(value: object) -> SocketIOSettings:
     if "channel" in value and queue is None:
         raise ConfigurationError("socketio.channel requires socketio.message_queue.")
     return SocketIOSettings(queue, channel)
+
+
+def _auth_settings(value: object) -> AuthSettings:
+    if value is None:
+        return AuthSettings()
+    if not isinstance(value, dict) or value.keys() - {"providers", "cookie_secure", "anonymous", "disabled"}:
+        raise ConfigurationError(
+            "'auth' must be a mapping containing only 'providers', 'cookie_secure', 'anonymous', and 'disabled'."
+        )
+    cookie_secure = value.get("cookie_secure")
+    if cookie_secure is not None and not isinstance(cookie_secure, bool):
+        raise ConfigurationError("auth.cookie_secure must be a boolean.")
+    raw_anonymous = value.get("anonymous")
+    if raw_anonymous is not None and not isinstance(raw_anonymous, bool):
+        raise ConfigurationError("auth.anonymous must be a boolean.")
+    raw_disabled = value.get("disabled")
+    if raw_disabled is not None and not isinstance(raw_disabled, bool):
+        raise ConfigurationError("auth.disabled must be a boolean.")
+    is_anonymous = bool(raw_anonymous or raw_disabled)
+    raw_providers = value.get("providers")
+    if raw_providers is None:
+        return AuthSettings(providers=(), cookie_secure=cookie_secure, anonymous=is_anonymous)
+    if not isinstance(raw_providers, list):
+        raise ConfigurationError("auth.providers must be a list.")
+    providers: list[AuthProviderConfig] = []
+    seen: set[str] = set()
+    for index, item in enumerate(raw_providers, start=1):
+        context = f"Auth provider {index}"
+        if not isinstance(item, dict) or "type" not in item:
+            raise ConfigurationError(f"{context} requires a 'type'.")
+        provider_type = _text(item["type"], f"{context} type").lower()
+        if provider_type in {"local", "local_yaml", "yaml"}:
+            if item.keys() - {"type", "id", "name", "users_file"}:
+                raise ConfigurationError(f"{context} contains unknown settings.")
+            provider_id = _text(item.get("id", "local"), f"{context} id")
+            if re.fullmatch(r"[A-Za-z0-9_-]+", provider_id) is None or provider_id in seen:
+                raise ConfigurationError(f"{context} id must be unique and use letters, digits, '_' or '-'.")
+            name = _text(item.get("name", "Local"), f"{context} name")
+            users_file = _text(item["users_file"], f"{context} users_file") if "users_file" in item else None
+            providers.append(LocalAuthConfig(id=provider_id, name=name, type="local", users_file=users_file))
+            seen.add(provider_id)
+        elif provider_type in {"ldap", "active_directory"}:
+            if item.keys() - {
+                "type", "id", "name", "server_url", "bind_dn_template",
+                "search_base", "search_filter", "bind_user_dn", "bind_password",
+                "use_tls", "start_tls", "timeout",
+            }:
+                raise ConfigurationError(f"{context} contains unknown settings.")
+            if "server_url" not in item:
+                raise ConfigurationError(f"{context} requires server_url.")
+            server_url = _text(item["server_url"], f"{context} server_url")
+            bind_dn_template = _text(item["bind_dn_template"], f"{context} bind_dn_template") if "bind_dn_template" in item else None
+            search_base = _text(item["search_base"], f"{context} search_base") if "search_base" in item else None
+            if bind_dn_template is None and search_base is None:
+                raise ConfigurationError(f"{context} requires either bind_dn_template or search_base.")
+            search_filter = _text(item.get("search_filter", "(uid={username})"), f"{context} search_filter")
+            bind_user_dn = _text(item["bind_user_dn"], f"{context} bind_user_dn") if "bind_user_dn" in item else None
+            bind_password = _text(item["bind_password"], f"{context} bind_password") if "bind_password" in item else None
+            use_tls = item.get("use_tls", False)
+            if not isinstance(use_tls, bool):
+                raise ConfigurationError(f"{context} use_tls must be a boolean.")
+            start_tls = item.get("start_tls", False)
+            if not isinstance(start_tls, bool):
+                raise ConfigurationError(f"{context} start_tls must be a boolean.")
+            timeout = item.get("timeout", 5.0)
+            if not isinstance(timeout, (int, float)) or timeout <= 0:
+                raise ConfigurationError(f"{context} timeout must be a positive number.")
+            provider_id = _text(item.get("id", "ldap"), f"{context} id")
+            if re.fullmatch(r"[A-Za-z0-9_-]+", provider_id) is None or provider_id in seen:
+                raise ConfigurationError(f"{context} id must be unique and use letters, digits, '_' or '-'.")
+            name = _text(item.get("name", "LDAP"), f"{context} name")
+            providers.append(LdapAuthConfig(
+                id=provider_id, name=name, type="ldap", server_url=server_url,
+                bind_dn_template=bind_dn_template, search_base=search_base,
+                search_filter=search_filter, bind_user_dn=bind_user_dn,
+                bind_password=bind_password, use_tls=use_tls, start_tls=start_tls,
+                timeout=float(timeout),
+            ))
+            seen.add(provider_id)
+        elif provider_type in {"oidc", "entraid", "entra_id", "oauth2"}:
+            if item.keys() - {
+                "type", "id", "name", "client_id", "client_secret",
+                "tenant_id", "discovery_url", "redirect_uri", "scope",
+            }:
+                raise ConfigurationError(f"{context} contains unknown settings.")
+            if "client_id" not in item or "client_secret" not in item:
+                raise ConfigurationError(f"{context} requires client_id and client_secret.")
+            client_id = _text(item["client_id"], f"{context} client_id")
+            client_secret = _text(item["client_secret"], f"{context} client_secret")
+            tenant_id = _text(item["tenant_id"], f"{context} tenant_id") if "tenant_id" in item else None
+            discovery_url = _text(item["discovery_url"], f"{context} discovery_url") if "discovery_url" in item else None
+            if tenant_id is None and discovery_url is None:
+                raise ConfigurationError(f"{context} requires tenant_id or discovery_url.")
+            redirect_uri = _text(item["redirect_uri"], f"{context} redirect_uri") if "redirect_uri" in item else None
+            scope = _text(item.get("scope", "openid profile email"), f"{context} scope")
+            default_id = "entraid" if "entra" in provider_type else "oidc"
+            default_name = "Entra ID" if "entra" in provider_type else "OIDC"
+            provider_id = _text(item.get("id", default_id), f"{context} id")
+            if re.fullmatch(r"[A-Za-z0-9_-]+", provider_id) is None or provider_id in seen:
+                raise ConfigurationError(f"{context} id must be unique and use letters, digits, '_' or '-'.")
+            name = _text(item.get("name", default_name), f"{context} name")
+            providers.append(OidcAuthConfig(
+                id=provider_id, name=name, type="oidc", client_id=client_id,
+                client_secret=client_secret, tenant_id=tenant_id,
+                discovery_url=discovery_url, redirect_uri=redirect_uri, scope=scope,
+            ))
+            seen.add(provider_id)
+        else:
+            raise ConfigurationError(f"{context} has unsupported type {provider_type!r}.")
+    return AuthSettings(tuple(providers), cookie_secure=cookie_secure, anonymous=is_anonymous)
 
 
 def load_configuration(config_path: str | Path | None = None) -> AppConfiguration:
@@ -110,15 +268,16 @@ def load_configuration(config_path: str | Path | None = None) -> AppConfiguratio
     if (
         not isinstance(data, dict)
         or "locations" not in data
-        or data.keys() - {"locations", "socketio", "line_buffer_size"}
+        or data.keys() - {"locations", "socketio", "line_buffer_size", "auth"}
     ):
         raise ConfigurationError(
-            "Configuration requires a 'locations' list and optional 'socketio' and "
+            "Configuration requires a 'locations' list and optional 'socketio', 'auth', and "
             "'line_buffer_size' settings."
         )
     if not isinstance(data["locations"], list):
         raise ConfigurationError("'locations' must be a list.")
     socketio = _socketio_settings(data.get("socketio", {}))
+    auth = _auth_settings(data.get("auth"))
     try:
         line_buffer_size = validate_line_buffer_size(data.get("line_buffer_size", LINE_BUFFER_SIZE))
     except ValueError as error:
@@ -174,7 +333,7 @@ def load_configuration(config_path: str | Path | None = None) -> AppConfiguratio
             rolled_files.append(RolledFileRule(pattern, log_file))
         locations.append(LogLocation(location_id, name, base_path, tuple(selectors), tuple(rolled_files)))
         seen.add(location_id)
-    return AppConfiguration(tuple(locations), socketio, line_buffer_size)
+    return AppConfiguration(tuple(locations), socketio, line_buffer_size, auth)
 
 
 def load_locations(config_path: str | Path | None = None) -> tuple[LogLocation, ...]:

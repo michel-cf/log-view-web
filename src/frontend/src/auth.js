@@ -33,3 +33,11 @@ export async function authRequest(action = "session", credentials) {
   csrfToken = data.csrf_token ?? "";
   return data;
 }
+
+export async function getAuthProviders() {
+  const response = await apiFetch("/api/auth/providers");
+  if (!response.ok) {
+    return { password_auth: true, sso_providers: [] };
+  }
+  return await response.json();
+}

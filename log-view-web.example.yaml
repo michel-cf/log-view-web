@@ -44,3 +44,43 @@ socketio: {}
 #
 # Other examples include amqp://localhost:5672// and kafka://localhost:9092.
 # The broker must run separately; the URL is passed through to Flask-SocketIO.
+
+# Optional authentication settings and multi-provider configuration.
+# If omitted, authentication defaults to local YAML user credentials.
+# For local hobbyist/homelab use without authentication, enable anonymous mode:
+# auth:
+#   anonymous: true
+#
+# auth:
+#   # Optional cookie security flag; can also be set via LOG_VIEW_WEB_COOKIE_SECURE=true
+#   # cookie_secure: true
+#   providers:
+#     # Local YAML file credentials provider
+#     - type: local
+#       id: local
+#       name: Local Users
+#       # users_file: users.yaml
+#
+#     # LDAP / Active Directory credential provider (requires pip install .[ldap])
+#     # - type: ldap
+#     #   id: ldap
+#     #   name: Corporate Active Directory
+#     #   server_url: 'ldaps://ldap.example.com:636'
+#     #   # Direct bind template (alternative 1):
+#     #   bind_dn_template: '{username}@example.com'
+#     #   # Or search-then-bind (alternative 2):
+#     #   # search_base: 'ou=Users,dc=example,dc=com'
+#     #   # search_filter: '(sAMAccountName={username})'
+#     #   # bind_user_dn: 'cn=svc-logviewer,ou=Services,dc=example,dc=com'
+#     #   # bind_password: 'ServiceAccountPassword'
+#     #   # timeout: 5.0
+#     #   # use_tls: true
+#
+#     # Microsoft Entra ID (OIDC / OAuth 2.0) SSO provider (requires pip install .[oidc])
+#     # - type: oidc
+#     #   id: entraid
+#     #   name: Microsoft Entra ID
+#     #   tenant_id: 'common' # or 'your-tenant-uuid'
+#     #   client_id: 'your-azure-app-client-id'
+#     #   client_secret: 'your-azure-app-client-secret'
+#     #   # scope: 'openid profile email'

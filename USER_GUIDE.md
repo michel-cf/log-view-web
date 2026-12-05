@@ -31,14 +31,31 @@ This guide explains how to use the **Log View Web** browser interface to view, t
 
 ## Accessing the Viewer & Signing In
 
-1. Open the application URL in your browser (by default: `http://127.0.0.1:5000`).
-2. Enter your **Username** and **Password** as configured in `users.yaml`.
-3. Click **Sign in**.
+Open the application URL in your web browser (by default: `http://127.0.0.1:5000`).
+
+Depending on how your administrator configured authentication, sign in using one of the following methods:
+
+### 1. Username & Password (Local Accounts & LDAP / Active Directory)
+1. Enter your **Username** and **Password** (verified against local credentials or corporate LDAP/Active Directory).
+2. Click **Sign in**.
+
+### 2. Single Sign-On (Microsoft Entra ID / OIDC)
+If corporate SSO is configured:
+1. Click the **Sign in with Microsoft** (or configured SSO provider) button on the login screen.
+2. Complete authentication on your organization's login portal.
+3. You will be automatically redirected back to the Log View Web dashboard with an active session.
+
+### 3. Anonymous Mode (Zero-Auth Deployments)
+When `auth.anonymous: true` is configured for local or homelab environments:
+- The login gate is bypassed automatically.
+- A secure anonymous session is transparently issued upon page load, granting immediate access to the log viewer.
+- The top sign-out bar is hidden during anonymous operation.
 
 > **Session Security:**
-> - Sessions are valid for **8 hours**.
-> - Click **Sign out** in the top navigation bar at any time to invalidate your session.
-> - Multiple failed login attempts trigger an IP-based rate limit.
+> - Sessions remain valid for **8 hours** (tracked via secure HttpOnly session cookies).
+> - Click **Sign out** in the top navigation bar at any time to invalidate your active session.
+> - All mutations and real-time streaming connections enforce session-bound CSRF token validation.
+> - Multiple failed login attempts trigger automated IP-based rate limiting.
 
 ---
 

@@ -31,6 +31,6 @@ def create_app(
     ).resolve())
     settings.initialize()
     app.extensions["settings_store"] = settings
-    init_auth(app, settings.path, users_path)
+    init_auth(app, settings.path, users_path, configuration.auth)
     init_live(app, configuration.socketio)
     return app

@@ -14,7 +14,7 @@
 - **Advanced Tree-Based Filtering & Search:** Combine field constraints with literal, wildcard, and regular expression message searches using nested `AND` and `OR` logic trees.
 - **Multiline & Stack Trace Grouping:** Continuation lines and stack traces remain grouped with their parent log entry during search and filtering.
 - **Saved Filters & Bookmarkable URLs:** Save reusable filter definitions, share exact views using URL parameters, and automatically preserve local drafts in browser storage.
-- **Lightweight Authentication & Security:** Password-protected access with PBKDF2-SHA256 password hashing, CSRF protection, and HttpOnly session cookies.
+- **Pluggable Multi-Provider Authentication:** Flexible authentication architecture supporting local YAML credentials (PBKDF2-SHA256), LDAP/Active Directory, Microsoft Entra ID (OIDC) Single Sign-On, or opt-in anonymous mode for local homelab environments. Session management is backed by server-side SQLite stores, CSRF validation, and HttpOnly cookies.
 
 ---
 
@@ -55,6 +55,11 @@ python3 -m venv .venv
 ./.venv/bin/pip install -e .
 ```
 
+To enable optional enterprise authentication providers or message queues, install the corresponding extras:
+- **LDAP / Active Directory:** `./.venv/bin/pip install -e ".[ldap]"`
+- **Microsoft Entra ID (OIDC):** `./.venv/bin/pip install -e ".[oidc]"`
+- **All Enterprise Providers:** `./.venv/bin/pip install -e ".[ldap,oidc]"`
+
 On **Windows (PowerShell)**:
 
 ```powershell
@@ -62,7 +67,16 @@ python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e .
 ```
 
-### 2. Configure an Initial User Account
+Enterprise extras on Windows:
+- **LDAP / Active Directory:** `.\.venv\Scripts\python.exe -m pip install -e ".[ldap]"`
+- **Microsoft Entra ID (OIDC):** `.\.venv\Scripts\python.exe -m pip install -e ".[oidc]"`
+- **All Enterprise Providers:** `.\.venv\Scripts\python.exe -m pip install -e ".[ldap,oidc]"`
+
+### 2. Configure Authentication
+
+By default, Log View Web enforces a **fail-closed security model** and requires authentication. Choose one of the following approaches:
+
+#### Option A: Local User Account (Default)
 
 Create a `users.yaml` file in your working directory:
 
@@ -86,6 +100,19 @@ On **Windows (PowerShell)**:
 ```
 
 Paste the printed PBKDF2-SHA256 hash into `users.yaml`.
+
+#### Option B: Anonymous Mode (Hobbyist / Homelab Use)
+
+For single-user local setups or trusted homelab networks where authentication is not required, enable anonymous access in `log-view-web.yaml`:
+
+```yaml
+auth:
+  anonymous: true
+```
+
+#### Option C: Enterprise Providers (LDAP / Active Directory & Microsoft Entra ID)
+
+Configure external identity providers in `log-view-web.yaml` (see [Authentication Configuration](#authentication-configuration)).
 
 ### 3. Launch the Server
 
@@ -144,6 +171,55 @@ locations:
 - `selectors`: List of Python regular expressions matched against immediate filenames.
 - `rolled_files`: Rules mapping archived/rolled filenames back to their active parent log.
 
+### Authentication Configuration
+
+By default, authentication reads from `users.yaml`. You can customize authentication providers, enable SSO, or configure anonymous access under the `auth:` block in `log-view-web.yaml`:
+
+```yaml
+auth:
+  # Optional cookie security flag; defaults to false (can also be set via LOG_VIEW_WEB_COOKIE_SECURE=true)
+  cookie_secure: false
+
+  # Optional opt-in for unauthenticated / homelab operation (defaults to false)
+  # anonymous: true
+
+  # Pluggable authentication providers (evaluated in order)
+  providers:
+    # 1. Local YAML user credentials (default if providers list is omitted)
+    - type: local
+      id: local
+      name: Local accounts
+      users_file: users.yaml
+
+    # 2. LDAP / Active Directory provider (requires `pip install -e ".[ldap]"`)
+    - type: ldap
+      id: activedirectory
+      name: Corporate AD
+      server_url: ldap://ldap.example.com:389
+      # Direct bind template (e.g. {username}@domain.com or uid={username},ou=users,dc=example,dc=com)
+      user_dn_template: '{username}@example.com'
+      # Or search-then-bind workflow:
+      # search_base: "ou=users,dc=example,dc=com"
+      # search_filter: "(&(objectClass=user)(sAMAccountName={username}))"
+      # bind_dn: "cn=readonly,dc=example,dc=com"
+      # bind_password: "secretpassword"
+      use_ssl: false
+      start_tls: false
+      tls_validate: true
+
+    # 3. Microsoft Entra ID (OIDC / OAuth2) Single Sign-On (requires `pip install -e ".[oidc]"`)
+    - type: oidc
+      id: entraid
+      name: Sign in with Microsoft
+      tenant_id: 'your-azure-tenant-id-guid'
+      client_id: 'your-app-registration-client-id'
+      client_secret: 'your-app-registration-client-secret'
+      scopes:
+        - openid
+        - profile
+        - email
+```
+
 ### Optional Message Queue (Multi-Process Deployments)
 
 For multi-process deployments behind a load balancer, configure a shared message queue for WebSocket synchronization:
@@ -177,9 +253,11 @@ You can customize runtime file paths and settings using environment variables:
 
 ## Authentication & Security
 
-- **User Accounts:** Defined in `users.yaml`. Accounts can be added, updated, or removed while the server is running without requiring a restart.
-- **Password Hashes:** Computed with PBKDF2-SHA256 (`600,000` iterations by default).
-- **Session Tokens:** Cryptographically random, opaque session tokens stored in `HttpOnly, SameSite=Lax` cookies with server-side hash verification.
+- **Fail-Closed Security Boundary:** If `users.yaml` is missing or empty and no external identity providers are configured, Log View Web fails closed to prevent accidental data disclosure on shared networks.
+- **Multi-Provider Architecture:** Modular authentication pipeline supporting Local YAML credentials, LDAP/Active Directory direct or search-bind, and Microsoft Entra ID (OIDC) Single Sign-On.
+- **Opt-In Anonymous Mode:** Set `auth.anonymous: true` to bypass authentication for single-user hobbyist and homelab setups while retaining unified session tokens and CSRF protection.
+- **Password Hashing:** Local credentials use PBKDF2-SHA256 (`600,000` iterations by default) with constant-time verification.
+- **Session Tokens:** Cryptographically random, opaque session tokens stored in `HttpOnly, SameSite=Lax` cookies with server-side hash verification in SQLite.
 - **CSRF Protection:** All state-changing API endpoints and Socket.IO connections require a session-bound CSRF token.
 - **Rate Limiting:** Failed login attempts are throttled per client IP address.
 
@@ -199,6 +277,8 @@ Log View Web is built on the following open-source libraries:
 | **PyYAML** | MIT | [https://pyyaml.org/](https://pyyaml.org/) | YAML parsing for configuration and user account files |
 | **regex** | Apache-2.0 / CNRI | [https://github.com/mrabarnett/mrab-regex](https://github.com/mrabarnett/mrab-regex) | Advanced regular expression engine with timeout support for parsing |
 | **Click** | BSD-3-Clause | [https://click.palletsprojects.com/](https://click.palletsprojects.com/) | Command-line interface utilities and password hashing CLI |
+| **ldap3** *(optional)* | LGPL-3.0 / BSD | [https://github.com/cannatag/ldap3](https://github.com/cannatag/ldap3) | LDAP and Active Directory client for enterprise authentication |
+| **Authlib** *(optional)* | BSD-3-Clause | [https://authlib.org/](https://authlib.org/) | OpenID Connect / OAuth2 client for Microsoft Entra ID SSO |
 | **redis** *(optional)* | MIT | [https://github.com/redis/redis-py](https://github.com/redis/redis-py) | Redis client for multi-process Socket.IO message queue |
 | **kombu** *(optional)* | BSD-3-Clause | [https://kombu.readthedocs.io/](https://kombu.readthedocs.io/) | AMQP/RabbitMQ messaging library for multi-process Socket.IO |
 | **kafka-python** *(optional)* | Apache-2.0 | [https://github.com/dpkp/kafka-python](https://github.com/dpkp/kafka-python) | Apache Kafka client for multi-process Socket.IO |
