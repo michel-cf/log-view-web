@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Log View Web — Ultra-Lightweight Real-Time Log Viewer</title>
+  <meta name="description" content="A lightweight, high-performance web-based log viewer. Live-tail, search, filter, and parse plain-text and compressed logs with zero heavy database overhead.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:ital,wght@0,400;0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Header / Navigation -->
+  <header class="navbar">
+    <div class="nav-container">
+      <a href="#" class="brand">
+        <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+          <path d="M8 9l3 3-3 3"/>
+          <path d="M13 15h3"/>
+        </svg>
+        <span class="brand-name">Log View Web</span>
+      </a>
+      <nav class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#demo">Live Demo</a>
+        <a href="#comparison">Efficiency</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <a href="https://github.com/michel-cf/log-view-web" target="_blank" rel="noopener noreferrer" class="btn btn-github">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          <span>GitHub &amp; Releases</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Section -->
+  <section class="hero">
+    <div class="hero-bg-glow"></div>
+    <div class="container hero-content">
+      <div class="badge-pill">
+        <span class="badge-dot"></span> Zero-DB Footprint &bull; Direct File Streaming
+      </div>
+      <h1 class="hero-title">
+        The High-Utility, Zero-Bloat<br>
+        <span class="text-gradient">Real-Time Web Log Viewer</span>
+      </h1>
+      <p class="hero-subtitle">
+        Eliminate excessive server resources, complex log aggregation pipelines, and heavy database indexing.
+        <strong>Log View Web</strong> delivers instant real-time live tailing, tree-based filtering, compressed archive streaming, and custom regex parsing directly from plain text files with minimal CPU and memory.
+      </p>
+
+      <div class="hero-cta">
+        <a href="https://github.com/michel-cf/log-view-web" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-large">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          Get Source &amp; Download
+        </a>
+        <a href="#quickstart" class="btn btn-secondary btn-large">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          Quick Start Guide
+        </a>
+      </div>
+
+      <!-- Quick Metrics -->
+      <div class="metrics-grid">
+        <div class="metric-card">
+          <div class="metric-value">&lt; 30 MB</div>
+          <div class="metric-label">Memory Footprint</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">0 GB</div>
+          <div class="metric-label">Database Storage Needed</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">Instant</div>
+          <div class="metric-label">WebSocket Live Tail</div>
+        </div>
+        <div class="metric-card">
+          <div class="metric-value">100%</div>
+          <div class="metric-label">Local &amp; Self-Hosted Control</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Interactive Live Demo Section -->
+  <section id="demo" class="section demo-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Experience the Power &amp; Speed</h2>
+        <p class="section-subtitle">Simulate real-time log ingestion, dynamic tree-based filtering, and live field extraction in your browser right now.</p>
+      </div>
+
+      <div class="demo-window">
+        <!-- Window Titlebar -->
+        <div class="window-bar">
+          <div class="window-dots">
+            <span class="dot dot-red"></span>
+            <span class="dot dot-yellow"></span>
+            <span class="dot dot-green"></span>
+          </div>
+          <div class="window-title">
+            <svg class="file-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M13 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/>
+              <polyline points="13 2 13 9 20 9"/>
+            </svg>
+            /var/log/app/production.log <span class="file-status live-indicator">● LIVE STREAMING</span>
+          </div>
+          <div class="demo-controls">
+            <button id="toggle-tail-btn" class="demo-btn active" title="Toggle Live Ingestion">
+              <span id="tail-status-dot"></span> Live Tail: <strong id="tail-status-text">ON</strong>
+            </button>
+            <button id="clear-log-btn" class="demo-btn" title="Clear Buffer">Clear</button>
+            <button id="add-error-btn" class="demo-btn demo-btn-accent" title="Simulate Critical Error Trace">+ Inject Error</button>
+          </div>
+        </div>
+
+        <!-- Filter & Search Toolbar -->
+        <div class="demo-toolbar">
+          <div class="filter-group">
+            <span class="filter-label">Level Filter:</span>
+            <button class="level-chip active" data-level="ALL">ALL</button>
+            <button class="level-chip chip-error" data-level="ERROR">ERROR</button>
+            <button class="level-chip chip-warn" data-level="WARN">WARN</button>
+            <button class="level-chip chip-info" data-level="INFO">INFO</button>
+            <button class="level-chip chip-debug" data-level="DEBUG">DEBUG</button>
+          </div>
+          <div class="search-box">
+            <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="11" cy="11" r="8"/>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+            </svg>
+            <input type="text" id="demo-search-input" placeholder="Search message or regex (e.g. timeout, worker, sql)...">
+          </div>
+        </div>
+
+        <!-- Log Viewer Table Canvas -->
+        <div class="log-canvas-container" id="log-canvas-container">
+          <table class="log-table" id="demo-log-table">
+            <thead>
+              <tr>
+                <th style="width: 175px;">Timestamp</th>
+                <th style="width: 90px;">Level</th>
+                <th style="width: 105px;">Thread</th>
+                <th style="width: 160px;">Class / Logger</th>
+                <th>Message &amp; Structured Details</th>
+              </tr>
+            </thead>
+            <tbody id="demo-log-body">
+              <!-- Dynamically populated by JS simulator -->
+            </tbody>
+          </table>
+        </div>
+
+        <div class="demo-footer">
+          <div class="footer-stat">Lines in buffer: <strong id="buffer-count">0</strong></div>
+          <div class="footer-stat">Matching filter: <strong id="match-count">0</strong></div>
+          <div class="footer-stat">Web Worker Search: <strong class="text-success">0.12 ms</strong></div>
+          <div class="footer-stat">Auto-Scroll: <strong class="text-info">Enabled</strong></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Core Features / Utility Pillars -->
+  <section id="features" class="section features-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Architected for Maximum Utility &amp; Low Overhead</h2>
+        <p class="section-subtitle">Delivering everything engineers need to inspect, debug, and monitor logs without the administrative and computational toll of heavy enterprise stacks.</p>
+      </div>
+
+      <div class="features-grid">
+        <!-- Feature 1 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-green">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Real-Time Live Tail via WebSockets</h3>
+          <p class="feature-card-desc">
+            Stream server logs instantly with automated auto-scroll and seamless recovery across log file rotation or truncation events. Zero page reloads, zero polling latency.
+          </p>
+          <ul class="feature-bullets">
+            <li>Instant bidirectional streaming</li>
+            <li>Auto-scroll freeze on manual inspection</li>
+            <li>Rotation &amp; file truncation resilience</li>
+          </ul>
+        </div>
+
+        <!-- Feature 2 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-blue">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+              <line x1="12" y1="22.08" x2="12" y2="12"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Compressed Archives &amp; Rolled Logs</h3>
+          <p class="feature-card-desc">
+            Directly inspect compressed logs (<code>.gz</code>, <code>.tar.gz</code>, <code>.tgz</code>) up to 256 MiB on the fly. No manual extraction to disk, keeping your local and server disk usage pristine.
+          </p>
+          <ul class="feature-bullets">
+            <li>On-the-fly decompression in memory</li>
+            <li>Hierarchical rolled file groupings</li>
+            <li>Browser file upload snapshots</li>
+          </ul>
+        </div>
+
+        <!-- Feature 3 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-purple">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+              <line x1="8" y1="21" x2="16" y2="21"/>
+              <line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Custom Regex Parsers &amp; Live Test</h3>
+          <p class="feature-card-desc">
+            Construct and test custom log format parsers directly in the UI with named regex capture groups and custom timestamp format strings with instant live previews.
+          </p>
+          <ul class="feature-bullets">
+            <li>Built-in formats (Spring, log4j, standard)</li>
+            <li>Color-coded severity badges</li>
+            <li>Plain-text graceful fallback</li>
+          </ul>
+        </div>
+
+        <!-- Feature 4 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-orange">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="18" cy="5" r="3"/>
+              <circle cx="6" cy="12" r="3"/>
+              <circle cx="18" cy="19" r="3"/>
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/>
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Tree-Based Logic &amp; Multiline Grouping</h3>
+          <p class="feature-card-desc">
+            Build complex nested <code>AND</code> / <code>OR</code> logic trees matching fields and message content. Multi-line stack traces and error dumps remain grouped with their parent log line.
+          </p>
+          <ul class="feature-bullets">
+            <li>Stack trace integrity preserved</li>
+            <li>Web Worker accelerated search</li>
+            <li>Regex, wildcard, and exact matching</li>
+          </ul>
+        </div>
+
+        <!-- Feature 5 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-cyan">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/>
+              <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Bookmarkable URLs &amp; Saved Filters</h3>
+          <p class="feature-card-desc">
+            Share the exact log file, timestamp, and filter state with teammates via a single URL. Persist recurring query filters in SQLite or local browser drafts effortlessly.
+          </p>
+          <ul class="feature-bullets">
+            <li>One-click view sharing for incidents</li>
+            <li>Draft recovery via localStorage</li>
+            <li>Global and per-file saved presets</li>
+          </ul>
+        </div>
+
+        <!-- Feature 6 -->
+        <div class="feature-card">
+          <div class="feature-icon-wrapper icon-red">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+          </div>
+          <h3 class="feature-card-title">Pluggable Enterprise &amp; Homelab Auth</h3>
+          <p class="feature-card-desc">
+            Enterprise-ready with Microsoft Entra ID (OIDC SSO) and LDAP / Active Directory support, PBKDF2 local accounts, or zero-config anonymous mode for trusted homelabs.
+          </p>
+          <ul class="feature-bullets">
+            <li>Fail-closed security architecture</li>
+            <li>CSRF token &amp; rate limit protection</li>
+            <li>HttpOnly secure session cookies</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Comparison / Efficiency Section -->
+  <section id="comparison" class="section comparison-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Maximizing Efficiency: Log View Web vs Heavy Ingestion Stacks</h2>
+        <p class="section-subtitle">Why consume hundreds of dollars in cloud resources and gigabytes of RAM when you only need to inspect and tail server logs?</p>
+      </div>
+
+      <div class="comparison-table-wrapper">
+        <table class="comparison-table">
+          <thead>
+            <tr>
+              <th>Feature / Metric</th>
+              <th class="highlight-col">Log View Web</th>
+              <th>ELK Stack (Elasticsearch)</th>
+              <th>Grafana Loki</th>
+              <th>Cloud Ingestion (CloudWatch/Datadog)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Memory Footprint</strong></td>
+              <td class="highlight-col text-success">&lt; 30 MB RAM</td>
+              <td class="text-danger">&gt; 4 to 16 GB JVM</td>
+              <td>&gt; 500 MB – 2 GB</td>
+              <td>Varies (Agent + Cloud bill)</td>
+            </tr>
+            <tr>
+              <td><strong>Database Dependency</strong></td>
+              <td class="highlight-col text-success">None (Direct disk read)</td>
+              <td class="text-danger">Massive Lucene Indices</td>
+              <td>Chunk storage / Object store</td>
+              <td>Proprietary cloud store</td>
+            </tr>
+            <tr>
+              <td><strong>Setup Time</strong></td>
+              <td class="highlight-col text-success">&lt; 1 Minute (<code>pip install</code>)</td>
+              <td class="text-danger">Hours/Days (Cluster config)</td>
+              <td>Hours (Promtail + Loki + Grafana)</td>
+              <td>Variable IAM / Billing Setup</td>
+            </tr>
+            <tr>
+              <td><strong>Live WebSocket Tailing</strong></td>
+              <td class="highlight-col text-success">Built-in with auto-scroll</td>
+              <td>Requires polling / Kibana refresh</td>
+              <td>Grafana Live (complex setup)</td>
+              <td>Delayed ingestion buffer</td>
+            </tr>
+            <tr>
+              <td><strong>Compressed Log Support</strong></td>
+              <td class="highlight-col text-success">Direct on-the-fly streaming</td>
+              <td class="text-danger">Must be indexed in DB</td>
+              <td class="text-danger">Must be ingested</td>
+              <td class="text-danger">Ingestion costs per GB</td>
+            </tr>
+            <tr>
+              <td><strong>Financial &amp; Storage Cost</strong></td>
+              <td class="highlight-col text-success">$0 (Uses existing logs)</td>
+              <td class="text-danger">High disk &amp; compute expense</td>
+              <td>Moderate infrastructure cost</td>
+              <td class="text-danger">Expensive per-GB charges</td>
+            </tr>
+            <tr>
+              <td><strong>Enterprise Auth Options</strong></td>
+              <td class="highlight-col text-success">OIDC / LDAP / Local / Anonymous</td>
+              <td>Paid license / X-Pack tier</td>
+              <td>Reverse Proxy / Grafana OAuth</td>
+              <td>Cloud IAM</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- Quick Start & Deployment Guide -->
+  <section id="quickstart" class="section quickstart-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Get Started in Under 60 Seconds</h2>
+        <p class="section-subtitle">No complex dependencies. Pre-built frontend bundle included with the Python package.</p>
+      </div>
+
+      <div class="quickstart-box">
+        <div class="code-tabs">
+          <button class="code-tab active" data-tab="tab-pip">Python / pip</button>
+          <button class="code-tab" data-tab="tab-config">log-view-web.yaml</button>
+          <button class="code-tab" data-tab="tab-auth">Auth Options</button>
+        </div>
+
+        <div class="tab-content active" id="tab-pip">
+          <div class="code-block-header">
+            <span>Terminal (Linux / macOS / Windows)</span>
+            <button class="copy-btn" data-target="pip-code">Copy</button>
+          </div>
+          <pre class="code-block" id="pip-code"><code><span class="c"># 1. Clone repository from GitHub</span>
+<span class="k">git</span> clone https://github.com/michel-cf/log-view-web.git
+<span class="k">cd</span> log-view-web
+
+<span class="c"># 2. Create virtual environment &amp; install</span>
+<span class="k">python3</span> -m venv .venv
+./.venv/bin/pip install -e .
+
+<span class="c"># Optional: Enable enterprise auth (LDAP / Microsoft Entra OIDC)</span>
+<span class="c"># ./.venv/bin/pip install -e ".[ldap,oidc]"</span>
+
+<span class="c"># 3. Launch Log View Web</span>
+./.venv/bin/python -m log_view_web</code></pre>
+        </div>
+
+        <div class="tab-content" id="tab-config">
+          <div class="code-block-header">
+            <span>log-view-web.yaml</span>
+            <button class="copy-btn" data-target="yaml-code">Copy</button>
+          </div>
+          <pre class="code-block" id="yaml-code"><code><span class="k">locations</span>:
+  - <span class="v">name</span>: <span class="s">"Production App Logs"</span>
+    <span class="v">path</span>: <span class="s">"/var/log/app"</span>
+    <span class="v">pattern</span>: <span class="s">"*.log"</span>
+  - <span class="v">name</span>: <span class="s">"Web Server Logs"</span>
+    <span class="v">path</span>: <span class="s">"/var/log/nginx"</span>
+    <span class="v">pattern</span>: <span class="s">"*.log"</span>
+
+<span class="k">server</span>:
+  <span class="v">host</span>: <span class="s">"127.0.0.1"</span>
+  <span class="v">port</span>: <span class="s">5000</span>
+
+<span class="k">auth</span>:
+  <span class="c"># Set to true for single-user local / homelab setups:</span>
+  <span class="v">anonymous</span>: <span class="s">true</span></code></pre>
+        </div>
+
+        <div class="tab-content" id="tab-auth">
+          <div class="code-block-header">
+            <span>Authentication Configurations</span>
+            <button class="copy-btn" data-target="auth-code">Copy</button>
+          </div>
+          <pre class="code-block" id="auth-code"><code><span class="c"># Generate local admin password hash:</span>
+./.venv/bin/python -m log_view_web.passwords
+
+<span class="c"># Store hash in users.yaml:</span>
+<span class="k">users</span>:
+  <span class="v">admin</span>: <span class="s">"pbkdf2:sha256:600000$..."</span>
+
+<span class="c"># Or configure Enterprise LDAP / Active Directory:</span>
+<span class="k">auth</span>:
+  <span class="v">provider</span>: <span class="s">"ldap"</span>
+  <span class="v">ldap_server</span>: <span class="s">"ldaps://ad.company.com:636"</span>
+  <span class="v">base_dn</span>: <span class="s">"dc=company,dc=com"</span></code></pre>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ Section -->
+  <section id="faq" class="section faq-section">
+    <div class="container">
+      <div class="section-header text-center">
+        <h2 class="section-title">Frequently Asked Questions</h2>
+        <p class="section-subtitle">Everything you need to know about system requirements, data persistence, and architecture.</p>
+      </div>
+
+      <div class="faq-list">
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Does Log View Web store or index my log files in a database?</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            <p>No. Log View Web reads files directly from the server disk or local uploads on demand. Only user configuration, custom parser regexes, and saved filter definitions are stored in a lightweight SQLite database. This eliminates disk bloating and costly database maintenance.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Can it tail logs in real-time as they are written by active services?</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            <p>Yes. Active log files are streamed using a persistent WebSocket connection. As new lines are appended by application workers, they immediately appear in the browser. Rotation detection ensures seamless continuity when logs roll over.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>How does Log View Web handle multi-line stack traces?</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            <p>Unlike simple line-by-line grep tools, Log View Web groups continuation lines, nested exceptions, and stack traces with their root parent log line. When applying filters, the entire multi-line entry is evaluated and preserved as a cohesive unit.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>What authentication methods are supported?</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            <p>Log View Web features a pluggable authentication architecture supporting local PBKDF2 hashed accounts in <code>users.yaml</code>, corporate LDAP / Active Directory, Microsoft Entra ID (OIDC) Single Sign-On, and an opt-in anonymous mode for trusted homelab networks.</p>
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question">
+            <span>Can I inspect compressed <code>.gz</code>, <code>.tar.gz</code>, or <code>.tgz</code> logs?</span>
+            <svg class="faq-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+          <div class="faq-answer">
+            <p>Yes! Compressed files up to 256 MiB decompressed are decompressed and streamed into the viewer on the fly without needing temporary extraction on server disk.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Call To Action Footer Banner -->
+  <section class="cta-banner">
+    <div class="container text-center">
+      <h2 class="cta-title">Ready to Streamline Your Log Inspection?</h2>
+      <p class="cta-desc">Download, inspect the source code, and run Log View Web locally in minutes.</p>
+      <div class="hero-cta justify-center">
+        <a href="https://github.com/michel-cf/log-view-web" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-large">
+          <svg class="btn-icon" viewBox="0 0 24 24" fill="currentColor">
+            <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"/>
+          </svg>
+          Visit https://github.com/michel-cf/log-view-web
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- Footer -->
+  <footer class="footer">
+    <div class="container footer-content">
+      <div class="footer-brand">
+        <div class="brand">
+          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+            <path d="M8 9l3 3-3 3"/>
+            <path d="M13 15h3"/>
+          </svg>
+          <span class="brand-name">Log View Web</span>
+        </div>
+        <p class="footer-desc">A fast, lightweight, browser-based log viewer engineered with Python (Flask) and Vue.js.</p>
+      </div>
+
+      <div class="footer-links-grid">
+        <div class="footer-col">
+          <h4>Project &amp; Code</h4>
+          <ul>
+            <li><a href="https://github.com/michel-cf/log-view-web" target="_blank" rel="noopener noreferrer">GitHub Repository</a></li>
+            <li><a href="https://github.com/michel-cf/log-view-web/releases" target="_blank" rel="noopener noreferrer">Releases &amp; Changelog</a></li>
+            <li><a href="https://github.com/michel-cf/log-view-web/issues" target="_blank" rel="noopener noreferrer">Issue Tracker</a></li>
+            <li><a href="https://github.com/michel-cf/log-view-web/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">License</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Documentation</h4>
+          <ul>
+            <li><a href="https://github.com/michel-cf/log-view-web/blob/main/USER_GUIDE.md" target="_blank" rel="noopener noreferrer">User Guide</a></li>
+            <li><a href="https://github.com/michel-cf/log-view-web/blob/main/DEVELOPER_GUIDE.md" target="_blank" rel="noopener noreferrer">Developer Guide</a></li>
+            <li><a href="https://github.com/michel-cf/log-view-web/blob/main/ROADMAP.md" target="_blank" rel="noopener noreferrer">Roadmap</a></li>
+          </ul>
+        </div>
+        <div class="footer-col">
+          <h4>Technology</h4>
+          <ul>
+            <li><a href="https://flask.palletsprojects.com/" target="_blank" rel="noopener noreferrer">Python Flask Backend</a></li>
+            <li><a href="https://vuejs.org/" target="_blank" rel="noopener noreferrer">Vue.js Frontend</a></li>
+            <li><a href="https://sqlite.org/" target="_blank" rel="noopener noreferrer">SQLite Storage</a></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <div class="container footer-bottom-inner">
+        <p>&copy; Log View Web Project. Built for high operational utility and minimal computational burden.</p>
+        <p><a href="https://github.com/michel-cf/log-view-web" target="_blank" rel="noopener noreferrer">https://github.com/michel-cf/log-view-web</a></p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
