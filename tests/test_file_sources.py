@@ -42,6 +42,7 @@ def test_listing_contract_and_refresh(source):
     first, missing = response.json["locations"]
     assert first == {
         "id": "app", "name": "Application", "base_path": str(logs), "error": None,
+        "is_remote": False,
         "files": [
             {"name": "app.log", "size": (logs / "app.log").stat().st_size},
             {"name": "server.log.1", "size": 7},

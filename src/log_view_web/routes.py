@@ -419,6 +419,20 @@ def _replace_view(
     return jsonify(payload)
 
 
+def _list_location_files(location: LogLocation):
+    error = None
+    files = ()
+    try:
+        files = list_files(location)
+    except OSError:
+        error = "This location could not be listed. Check its path and read permissions."
+    except RemoteError as remote_error:
+        error = f"Remote location error: {remote_error}"
+    except ConfigurationError as configuration_error:
+        error = str(configuration_error)
+    return files, error
+
+
 @api.get("/api/locations")
 def get_locations():
     locations: tuple[LogLocation, ...] = current_app.config["LOG_LOCATIONS"]
@@ -426,22 +440,31 @@ def get_locations():
     for location in locations:
         error = None
         files = ()
-        try:
-            files = list_files(location)
-        except OSError:
-            error = "This location could not be listed. Check its path and read permissions."
-        except RemoteError as remote_error:
-            error = f"Remote location error: {remote_error}"
-        except ConfigurationError as configuration_error:
-            error = str(configuration_error)
+        if not location.is_remote:
+            files, error = _list_location_files(location)
         result.append({
             "id": location.id,
             "name": location.name,
             "base_path": str(location.base_path),
             "files": [file.to_dict() for file in files],
             "error": error,
+            "is_remote": location.is_remote,
         })
     return jsonify({"locations": result})
+
+
+@api.get("/api/locations/<location_id>/files")
+def get_location_files(location_id: str):
+    locations: tuple[LogLocation, ...] = current_app.config["LOG_LOCATIONS"]
+    location = next((item for item in locations if item.id == location_id), None)
+    if location is None:
+        return jsonify({"error": "Unknown log location."}), 404
+    files, error = _list_location_files(location)
+    return jsonify({
+        "id": location.id,
+        "files": [file.to_dict() for file in files],
+        "error": error,
+    })
 
 
 @api.post("/api/locations/<location_id>/log")

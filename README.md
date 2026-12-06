@@ -8,6 +8,7 @@
 
 - **Real-Time Live Tail:** Stream active log files directly to your browser using WebSockets, with auto-scroll and automatic recovery across file rotation and truncation.
 - **Configurable Server Log Locations:** Browse and load local log directories configured through a simple YAML file.
+- **Remote Log Reading Agent:** Securely connect to remote Linux and Windows servers via a lightweight standalone Go agent over gRPC with mTLS/TLS, featuring on-demand lazy file listing and remote live tailing.
 - **Historical Rolled Logs & Compressed Archives:** Group rolled log files beneath their parent log and stream compressed `.gz`, `.tar.gz`, and `.tgz` archives on the fly without extracting them to disk.
 - **Structured Field Parsing & Color-Coded Levels:** Extract timestamp, log level, thread, class, database, and transaction ID fields into structured columns, with distinct severity highlighting and plain-text fallback for unmatched lines.
 - **Custom Parser Engine with Live Previews:** Build and test custom regex parsers with named capture groups and `strptime` timestamp formats directly in the UI.
@@ -161,13 +162,28 @@ locations:
     base_path: '/var/log/service'
     selectors:
       - '(?i).*\.log'
+
+  # Remote host log location (queried via log-view-agent over gRPC)
+  - id: remote-node-1
+    name: Production Worker Node 1
+    type: remote
+    host: '192.168.1.50:50051'
+    auth_key: 'your-secure-token'
+    insecure_skip_verify: true
+    selectors:
+      - '.*\.log'
 ```
 
 ### Location Options
 
 - `id`: Unique identifier for the location (alphanumeric, hyphens, underscores).
 - `name`: Display name shown in the UI sidebar (optional, defaults to `id`).
-- `base_path`: Directory path on the server containing log files.
+- `type`: Location type (`local` or `remote`, optional, defaults to `local`).
+- `base_path`: Directory path on the local server containing log files (required for local locations).
+- `host`: Address and port of the remote `log-view-agent` instance (e.g. `192.168.1.50:50051`, required for remote locations).
+- `auth_key`: Shared token or API key for remote agent authentication (required for remote locations).
+- `insecure_skip_verify`: Allow self-signed TLS certificates for remote agents (optional boolean, default `false`).
+- `timeout`: Request timeout in seconds for remote agent calls (optional float, default `10.0`).
 - `selectors`: List of Python regular expressions matched against immediate filenames.
 - `rolled_files`: Rules mapping archived/rolled filenames back to their active parent log.
 

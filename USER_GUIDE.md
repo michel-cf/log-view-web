@@ -77,7 +77,13 @@ The **Files** sidebar on the left displays all available log files and upload op
 ### Remote Agent Locations
 
 - **Remote Nodes:** Locations configured with `type: remote` connect to remote target hosts running the lightweight `log-view-agent`.
-- **Seamless Interaction:** Remote files appear in the sidebar with sizes, rolled file hierarchies, snapshot browsing, and live tailing identical to local files.
+- **On-Demand (Lazy) Loading:** To optimize performance and minimize startup latency when monitoring multiple remote servers or directories with many files, remote file listings are loaded on demand rather than all at once on initial page load. File listing requests are triggered when:
+  - You click and expand a remote location group in the sidebar.
+  - You enter a search query in the file filter box (all remote location file lists are queried to find matching files).
+  - You open a shared or bookmarked URL pointing directly to a specific remote log file.
+- **Loading Indicators & Status:** While the remote agent is being queried, an inline *"Listing files..."* message is displayed beneath the location header.
+- **Error Diagnostics & Resilience:** If a remote agent is offline, unreachable, or configured with an invalid authentication key, a descriptive error message (e.g., connection failure or authentication error) is displayed directly under the location header. Failed requests are not repeatedly retried on subsequent search keystrokes to prevent unnecessary network traffic, but can be retried at any time by clicking **Refresh files** or collapsing and re-expanding the location group.
+- **Seamless Interaction:** Once loaded, remote files appear in the sidebar with sizes, rolled file hierarchies, snapshot browsing, and live tailing identical to local files.
 
 ### Uploading Local Log Files
 
@@ -152,7 +158,7 @@ locations:
         log_file: '\g<base>'
 ```
 
-All log parsing formats, filters, and Socket.IO broadcasts remain centrally managed on the Log View Web server.
+All log parsing formats, filters, and Socket.IO broadcasts remain centrally managed on the Log View Web server. Remote file listings are retrieved on demand when the location is expanded or searched, keeping the web interface responsive even with many remote locations.
 
 ---
 

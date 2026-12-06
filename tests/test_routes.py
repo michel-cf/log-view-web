@@ -75,3 +75,39 @@ def test_upload_includes_parsed_fields(client):
         "transaction_id": None,
         "message": "Slow response",
     }
+
+
+def test_local_location_files_endpoint(tmp_path):
+    log_dir = tmp_path / "logs"
+    log_dir.mkdir()
+    (log_dir / "service.log").write_text("line 1\nline 2\n", encoding="utf-8")
+
+    yaml_content = f"""
+locations:
+  - id: local-node
+    name: Local Node
+    base_path: {log_dir}
+    selectors:
+      - ".*\\\\.log"
+"""
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+    app = create_app(config_file)
+    client = app.test_client()
+
+    resp = client.get("/api/locations")
+    assert resp.status_code == 200
+    locations = resp.json["locations"]
+    assert len(locations) == 1
+    assert locations[0]["id"] == "local-node"
+    assert locations[0]["is_remote"] is False
+    assert len(locations[0]["files"]) == 1
+    assert locations[0]["files"][0]["name"] == "service.log"
+    assert locations[0]["error"] is None
+
+    files_resp = client.get("/api/locations/local-node/files")
+    assert files_resp.status_code == 200
+    assert files_resp.json["id"] == "local-node"
+    assert len(files_resp.json["files"]) == 1
+    assert files_resp.json["files"][0]["name"] == "service.log"
+    assert files_resp.json["error"] is None

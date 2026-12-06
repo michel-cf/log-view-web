@@ -312,3 +312,68 @@ def test_file_identity_remote_keying():
     assert id1.key == "remote://node-1/app.log"
     assert id2.key == "remote://node-2/app.log"
     assert id1 != id2
+
+
+def test_remote_locations_listing_and_files_endpoint(grpc_mock_server: str, tmp_path: Path):
+    from log_view_web import create_app
+    yaml_content = f"""
+locations:
+  - id: remote-node-lazy
+    name: Lazy Remote Node
+    type: remote
+    host: {grpc_mock_server}
+    auth_key: secret-key
+    selectors:
+      - ".*\\\\.log"
+"""
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+    app = create_app(config_file)
+    client = app.test_client()
+
+    # GET /api/locations should not list remote files upfront
+    resp = client.get("/api/locations")
+    assert resp.status_code == 200
+    locations = resp.json["locations"]
+    assert len(locations) == 1
+    assert locations[0]["id"] == "remote-node-lazy"
+    assert locations[0]["is_remote"] is True
+    assert locations[0]["files"] == []
+    assert locations[0]["error"] is None
+
+    # GET /api/locations/<id>/files should load the files on demand
+    files_resp = client.get("/api/locations/remote-node-lazy/files")
+    assert files_resp.status_code == 200
+    assert files_resp.json["id"] == "remote-node-lazy"
+    assert len(files_resp.json["files"]) > 0
+    assert any(f["name"] == "app.log" for f in files_resp.json["files"])
+    assert files_resp.json["error"] is None
+
+    # Unknown location should return 404
+    unknown_resp = client.get("/api/locations/nonexistent/files")
+    assert unknown_resp.status_code == 404
+
+
+def test_remote_locations_files_endpoint_remote_error(tmp_path: Path):
+    from log_view_web import create_app
+    yaml_content = f"""
+locations:
+  - id: remote-node-error
+    name: Unreachable Remote Node
+    type: remote
+    host: 127.0.0.1:59999
+    auth_key: secret-key
+    selectors:
+      - ".*\\\\.log"
+"""
+    config_file = tmp_path / "config.yaml"
+    config_file.write_text(yaml_content, encoding="utf-8")
+    app = create_app(config_file)
+    client = app.test_client()
+
+    files_resp = client.get("/api/locations/remote-node-error/files")
+    assert files_resp.status_code == 200
+    assert files_resp.json["id"] == "remote-node-error"
+    assert files_resp.json["files"] == []
+    assert files_resp.json["error"] is not None
+    assert files_resp.json["error"].startswith("Remote location error:")
