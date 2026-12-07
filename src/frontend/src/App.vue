@@ -6,6 +6,7 @@ import FileSelector from "@/components/FileSelector.vue";
 import FileLocations from "@/components/FileLocations.vue";
 import FileConfigurationDialog from "@/components/FileConfigurationDialog.vue";
 import LogViewer from "@/components/LogViewer.vue";
+import LogTabs from "@/components/LogTabs.vue";
 import SearchFilters from "@/components/SearchFilters.vue";
 import ConfigurationDialog from "@/components/ConfigurationDialog.vue";
 import SavedFilterDialog from "@/components/SavedFilterDialog.vue";
@@ -26,6 +27,9 @@ const errorMessage = ref("");
 const isLoading = ref(false);
 const selectedSource = shallowRef(null);
 const loadedUpload = shallowRef(null);
+const tabs = shallowRef([]);
+const activeTabId = ref(null);
+let uploadTabSequence = 0;
 const uploadOpen = ref(false);
 const configurationOpen = ref(false);
 const fileConfigurationOpen = ref(false);
@@ -91,6 +95,134 @@ function cancelSearch() {
   isSearching.value = false;
 }
 
+function sourceTabId(source) {
+  return `source:${JSON.stringify([source.locationId, source.filename])}`;
+}
+
+function captureActiveState() {
+  return {
+    logView: logView.value,
+    source: selectedSource.value,
+    upload: loadedUpload.value,
+    expression: expression.value,
+    selectedFilter: selectedFilter.value,
+    matchedLines: matchedLines.value,
+    appliedExpression,
+    dataVersion,
+    searchError: searchError.value,
+    draftError: draftError.value,
+    liveStatus: liveStatus.value,
+    liveError: liveError.value,
+  };
+}
+
+function saveActiveTab() {
+  if (!activeTabId.value) return;
+  const state = captureActiveState();
+  tabs.value = tabs.value.map((tab) => (
+    tab.id === activeTabId.value ? { ...tab, ...state } : tab
+  ));
+}
+
+function syncActiveUrl() {
+  const url = new URL(window.location.href);
+  if (selectedSource.value) {
+    url.searchParams.set("location", selectedSource.value.locationId);
+    url.searchParams.set("file", selectedSource.value.filename);
+  } else {
+    url.searchParams.delete("location");
+    url.searchParams.delete("file");
+  }
+  if (selectedFilter.value) url.searchParams.set("filter", selectedFilter.value.id);
+  else url.searchParams.delete("filter");
+  window.history.replaceState(window.history.state, "", url);
+}
+
+function restoreTab(tab) {
+  logView.value = tab.logView;
+  selectedSource.value = tab.source;
+  loadedUpload.value = tab.upload;
+  expression.value = tab.expression;
+  selectedFilter.value = tab.selectedFilter;
+  matchedLines.value = tab.matchedLines;
+  appliedExpression = tab.appliedExpression;
+  dataVersion = tab.dataVersion;
+  searchError.value = tab.searchError;
+  draftError.value = tab.draftError;
+  liveStatus.value = tab.liveStatus;
+  liveError.value = tab.liveError;
+}
+
+function resetActiveView() {
+  logView.value = null;
+  selectedSource.value = null;
+  loadedUpload.value = null;
+  expression.value = newGroup();
+  selectedFilter.value = null;
+  matchedLines.value = null;
+  appliedExpression = null;
+  dataVersion = 0;
+  searchError.value = "";
+  draftError.value = "";
+  liveStatus.value = "";
+  liveError.value = "";
+}
+
+function selectTab(id) {
+  if (id === activeTabId.value || isLoading.value) return;
+  const tab = tabs.value.find((item) => item.id === id);
+  if (!tab) return;
+  cancelSearch();
+  liveTail.stop();
+  saveActiveTab();
+  activeTabId.value = id;
+  restoreTab(tab);
+  fileConfigurationOpen.value = false;
+  syncActiveUrl();
+  startLive();
+}
+
+function closeTab(id) {
+  if (isLoading.value) return;
+  const index = tabs.value.findIndex((tab) => tab.id === id);
+  if (index < 0) return;
+  if (id !== activeTabId.value) {
+    tabs.value = tabs.value.filter((tab) => tab.id !== id);
+    return;
+  }
+  cancelSearch();
+  liveTail.stop();
+  const remaining = tabs.value.filter((tab) => tab.id !== id);
+  const nextTab = remaining[Math.min(index, remaining.length - 1)];
+  tabs.value = remaining;
+  activeTabId.value = null;
+  resetActiveView();
+  fileConfigurationOpen.value = false;
+  if (nextTab) {
+    activeTabId.value = nextTab.id;
+    restoreTab(nextTab);
+  }
+  syncActiveUrl();
+  if (nextTab) startLive();
+}
+
+function closeOtherTabs() {
+  if (!activeTabId.value || tabs.value.length <= 1 || isLoading.value) return;
+  saveActiveTab();
+  tabs.value = tabs.value.filter((tab) => tab.id === activeTabId.value);
+}
+
+function closeAllTabs() {
+  if (!tabs.value.length || isLoading.value) return;
+  cancelSearch();
+  liveTail.stop();
+  tabs.value = [];
+  activeTabId.value = null;
+  resetActiveView();
+  fileConfigurationOpen.value = false;
+  syncActiveUrl();
+}
+
 function draftKey() {
   const url = new URL(window.location.href);
   return `log-view-web:filter-draft:${JSON.stringify([
@@ -153,6 +285,7 @@ function updateFilterUrl(persist = true) {
   if (selectedFilter.value) url.searchParams.set("filter", selectedFilter.value.id);
   else url.searchParams.delete("filter");
   window.history.replaceState(window.history.state, "", url);
+  saveActiveTab();
   if (persist && !initializing) persistDraft();
 }
 
@@ -202,6 +335,19 @@ async function filterSaved(filter, useSaved) {
   const wasModified = filterModified.value;
   savedFilters.value = [...savedFilters.value.filter((item) => item.id !== filter.id), filter]
     .sort((a, b) => a.name.localeCompare(b.name));
+  tabs.value = tabs.value.map((tab) => {
+    if (tab.id === activeTabId.value || tab.selectedFilter?.id !== filter.id) return tab;
+    if (!appliesTo(filter, tab.logView?.filter_context)) {
+      return { ...tab, selectedFilter: null };
+    }
+    const unchanged = JSON.stringify(tab.expression)
+      === JSON.stringify(tab.selectedFilter.expression);
+    return {
+      ...tab,
+      selectedFilter: filter,
+      expression: unchanged ? copyTree(filter.expression) : tab.expression,
+    };
+  });
   if (useSaved || (selectedFilter.value?.id === filter.id && !wasModified)) {
     if (appliesTo(filter, logView.value?.filter_context)) await selectFilter(filter.id);
     else {
@@ -216,6 +362,11 @@ async function filterSaved(filter, useSaved) {
 
 function filterDeleted(id) {
   savedFilters.value = savedFilters.value.filter((item) => item.id !== id);
+  tabs.value = tabs.value.map((tab) => (
+    tab.id !== activeTabId.value && tab.selectedFilter?.id === id
+      ? { ...tab, selectedFilter: null }
+      : tab
+  ));
   if (selectedFilter.value?.id === id) {
     selectedFilter.value = null;
     updateFilterUrl();
@@ -266,26 +417,14 @@ onBeforeUnmount(() => {
   liveTail.stop();
 });
 
-function updateSourceUrl(source) {
-  const url = new URL(window.location.href);
-  if (source) {
-    url.searchParams.set("location", source.locationId);
-    url.searchParams.set("file", source.filename);
-  } else {
-    url.searchParams.delete("location");
-    url.searchParams.delete("file");
-  }
-  window.history.replaceState(window.history.state, "", url);
-}
-
-function loadFile(file, settings = {}) {
+function loadFile(file, settings = {}, targetTabId = null) {
   const body = new FormData();
   body.append("file", file);
   if (settings.parserFormat !== undefined) body.append("parser_format", settings.parserFormat);
   if (settings.lineBufferSize !== undefined) {
     body.append("line_buffer_size", settings.lineBufferSize);
   }
-  return loadLog("/api/log", { method: "POST", body }, null, file);
+  return loadLog("/api/log", { method: "POST", body }, null, file, targetTabId);
 }
 
 function openUpload() {
@@ -297,7 +436,7 @@ async function uploadFile(file) {
   if (await loadFile(file)) uploadOpen.value = false;
 }
 
-function loadSource(source, settings = {}) {
+function loadSource(source, settings = {}, targetTabId = null) {
   return loadLog(`/api/locations/${encodeURIComponent(source.locationId)}/log`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -306,25 +445,37 @@ function loadSource(source, settings = {}) {
       parser_format: settings.parserFormat,
       line_buffer_size: settings.lineBufferSize,
     }),
-  }, source);
+  }, source, null, targetTabId);
+}
+
+function openSource(source) {
+  const existing = tabs.value.find((tab) => tab.id === sourceTabId(source));
+  if (existing) {
+    selectTab(existing.id);
+    return Promise.resolve(true);
+  }
+  return loadSource(source);
 }
 
 async function applyFileSettings(settings) {
   let applied = false;
-  if (selectedSource.value) applied = await loadSource(selectedSource.value, settings);
-  else if (loadedUpload.value) applied = await loadFile(loadedUpload.value, settings);
+  if (selectedSource.value) {
+    applied = await loadSource(selectedSource.value, settings, activeTabId.value);
+  } else if (loadedUpload.value) {
+    applied = await loadFile(loadedUpload.value, settings, activeTabId.value);
+  }
   if (applied) fileConfigurationOpen.value = false;
 }
 
 function parserSaved(parserId) {
   formatsRevision.value += 1;
   if (logView.value?.parser_format === parserId) {
-    if (selectedSource.value) loadSource(selectedSource.value);
-    else if (loadedUpload.value) loadFile(loadedUpload.value);
+    if (selectedSource.value) loadSource(selectedSource.value, {}, activeTabId.value);
+    else if (loadedUpload.value) loadFile(loadedUpload.value, {}, activeTabId.value);
   }
 }
 
-async function loadLog(url, options, source, upload = null) {
+async function loadLog(url, options, source, upload = null, targetTabId = null) {
   if (disposed || isLoading.value) return;
   const version = ++loadVersion;
   let loaded = false;
@@ -343,17 +494,42 @@ async function loadLog(url, options, source, upload = null) {
     }
 
     const previousFilter = selectedFilter.value;
-    clearSearch(false);
-    logView.value = payload;
-    dataVersion += 1;
-    selectedSource.value = source;
-    loadedUpload.value = upload;
-    updateSourceUrl(source);
-    if (previousFilter && appliesTo(previousFilter, payload.filter_context)) {
-      selectedFilter.value = previousFilter;
-      expression.value = copyTree(previousFilter.expression);
-      updateFilterUrl(false);
+    const nextFilter = previousFilter && appliesTo(previousFilter, payload.filter_context)
+      ? previousFilter
+      : null;
+    const state = {
+      logView: payload,
+      source,
+      upload,
+      expression: nextFilter ? copyTree(nextFilter.expression) : newGroup(),
+      selectedFilter: nextFilter,
+      matchedLines: null,
+      appliedExpression: null,
+      dataVersion: dataVersion + 1,
+      searchError: "",
+      draftError: "",
+      liveStatus: "",
+      liveError: "",
+    };
+    if (targetTabId) {
+      Object.assign(tabs.value.find((tab) => tab.id === targetTabId) ?? {}, state);
+      restoreTab({ ...state });
+      saveActiveTab();
+    } else {
+      saveActiveTab();
+      const id = source
+        ? sourceTabId(source)
+        : `upload:${++uploadTabSequence}`;
+      const tab = {
+        id,
+        label: source?.filename || upload?.name || payload.filename || "Uploaded log",
+        ...state,
+      };
+      tabs.value = [...tabs.value, tab];
+      activeTabId.value = id;
+      restoreTab(tab);
     }
+    syncActiveUrl();
     if (!initializing) persistDraft();
     loaded = true;
     return true;
@@ -450,7 +626,7 @@ onMounted(async () => {
     />
 
     <div class="workspace">
-      <FileLocations :loading="isLoading" :selected="selectedSource" @load="loadSource" @upload="openUpload" />
+      <FileLocations :loading="isLoading" :selected="selectedSource" @load="openSource" @upload="openUpload" />
       <div class="workspace__viewer">
         <FileSelector
           v-if="uploadOpen"
@@ -458,6 +634,16 @@ onMounted(async () => {
           :error="errorMessage"
           @load="uploadFile"
           @close="uploadOpen = false"
+        />
+
+        <LogTabs
+          :tabs="tabs"
+          :active-id="activeTabId"
+          :disabled="isLoading"
+          @select="selectTab"
+          @close="closeTab"
+          @close-others="closeOtherTabs"
+          @close-all="closeAllTabs"
         />
 
         <p v-if="errorMessage && !uploadOpen" class="message message--error" role="alert">

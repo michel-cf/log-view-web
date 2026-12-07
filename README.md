@@ -14,6 +14,7 @@
 - **Custom Parser Engine with Live Previews:** Build and test custom regex parsers with named capture groups and `strptime` timestamp formats directly in the UI.
 - **Advanced Tree-Based Filtering & Search:** Combine field constraints with literal, wildcard, and regular expression message searches using nested `AND` and `OR` logic trees.
 - **Multiline & Stack Trace Grouping:** Continuation lines and stack traces remain grouped with their parent log entry during search and filtering.
+- **Multi-File Tab Workspace:** Keep multiple configured logs and local uploads open, switch between their independent views and filters, and quickly close one, all, or all other tabs.
 - **Saved Filters & Bookmarkable URLs:** Save reusable filter definitions, share exact views using URL parameters, and automatically preserve local drafts in browser storage.
 - **Pluggable Multi-Provider Authentication:** Flexible authentication architecture supporting local YAML credentials (PBKDF2-SHA256), LDAP/Active Directory, Microsoft Entra ID (OIDC) Single Sign-On, or opt-in anonymous mode for local homelab environments. Session management is backed by server-side SQLite stores, CSRF validation, and HttpOnly cookies.
 
