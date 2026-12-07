@@ -14,6 +14,7 @@ This guide explains how to use the **Log View Web** browser interface to view, t
    - [Uploading Local Log Files](#uploading-local-log-files)
    - [Rolled and Compressed Files](#rolled-and-compressed-files)
    - [Local File History](#local-file-history)
+   - [Full-Screen Log View](#full-screen-log-view)
 3. [Remote Log Reading Agent Setup](#remote-log-reading-agent-setup)
    - [Running the Go Agent](#running-the-go-agent)
    - [Installing as a Daemon / Service](#installing-as-a-daemon--service)
@@ -85,6 +86,12 @@ The **Files** sidebar on the left displays all available log files and upload op
 - Only the selected configured file is stored in the browser URL. Refreshing the page therefore reopens that file as a single tab; other open tabs are intentionally not restored.
 - Local uploads remain available as tabs only until the page is refreshed. Browsers do not allow applications to reopen local files automatically.
 - Live tailing runs only for the selected tab and resumes when you return to a live configured log.
+
+### Full-Screen Log View
+
+After loading a log, click **View full screen** in the log header to expand the filter tree and log output across the full browser window. The wider layout displays the file details in a compact row, and the filter pane initially fits its current content. Filtering, saved-filter selection, file settings, live-tail controls, and log scrolling remain available in this view. Drag the horizontal divider between the filter tree and log to give either section more space. When the divider has keyboard focus, use the arrow or Page Up/Page Down keys to resize it.
+
+Click **Exit full screen** or press **Escape** to return to the normal workspace.
 
 ### Remote Agent Locations
 

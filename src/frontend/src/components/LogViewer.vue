@@ -32,8 +32,9 @@ const props = defineProps({
   },
   liveStatus: { type: String, default: "" },
   liveError: { type: String, default: "" },
+  fullscreen: { type: Boolean, default: false },
 });
-defineEmits(["configure"]);
+defineEmits(["configure", "toggle-fullscreen"]);
 
 watch([() => props.visibleLines, autoScroll], () => {
   if (props.logView?.live && autoScroll.value && output.value) {
@@ -45,7 +46,7 @@ watch([() => props.visibleLines, autoScroll], () => {
 <template>
   <section class="viewer" aria-live="polite">
     <div class="viewer__header">
-      <div>
+      <div class="viewer__summary">
         <h2>{{ logView?.filename || "No log loaded" }}</h2>
         <p v-if="logView">
           {{ logView.total_lines.toLocaleString() }}
@@ -63,6 +64,22 @@ watch([() => props.visibleLines, autoScroll], () => {
         <p v-if="logView?.live" aria-label="Live tail status">{{ liveStatus }}</p>
       </div>
       <div class="viewer__actions">
+        <button
+          v-if="logView"
+          type="button"
+          class="viewer__icon-action"
+          :title="fullscreen ? 'Exit full screen' : 'View full screen'"
+          :aria-label="fullscreen ? 'Exit full screen' : 'View full screen'"
+          :aria-pressed="fullscreen"
+          @click="$emit('toggle-fullscreen')"
+        >
+          <svg v-if="fullscreen" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+          </svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5" />
+          </svg>
+        </button>
         <button v-if="logView?.live" type="button" :aria-pressed="autoScroll"
           :disabled="loading" @click="autoScroll = !autoScroll">
           Auto-scroll: {{ autoScroll ? "On" : "Off" }}
@@ -70,7 +87,7 @@ watch([() => props.visibleLines, autoScroll], () => {
         <button
           v-if="logView"
           type="button"
-          class="viewer__configure"
+          class="viewer__icon-action"
           :disabled="loading"
           title="Configure current log file"
           aria-label="Configure current log file"

@@ -70,6 +70,40 @@ test("filter tree AND/OR branches, draft/apply, clear, counts, numbering and col
   await expect(page.locator(".log-line__text").last()).toHaveText("    at example.Service.timeout");
 });
 
+test("full-screen view fills the browser and keeps the filter tree available", async ({ page }) => {
+  await page.goto("/");
+  await upload(page);
+  await addFilter(page);
+  await page.getByRole("button", { name: "View full screen" }).click();
+
+  const panel = page.locator(".log-view-panel--fullscreen");
+  await expect(panel).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "Filter tree" })).toBeVisible();
+  await expect(panel.getByRole("heading", { name: "application.log" })).toBeVisible();
+  await expect(panel.getByRole("button", { name: "Exit full screen" })).toBeVisible();
+  await expect(panel).toHaveCSS("position", "fixed");
+  await expect(panel).toHaveCSS("inset", "0px");
+  const headingBox = await panel.getByRole("heading", { name: "application.log" }).boundingBox();
+  const countBox = await panel.getByText("5 lines", { exact: true }).boundingBox();
+  expect(Math.abs(headingBox.y - countBox.y)).toBeLessThan(12);
+
+  const filterPanel = panel.locator(".search-controls");
+  const resizeHandle = panel.getByRole("separator", { name: "Resize filter tree" });
+  const initialHeight = (await filterPanel.boundingBox()).height;
+  const contentHeight = await filterPanel.evaluate((element) => element.scrollHeight);
+  expect(Math.abs(initialHeight - contentHeight)).toBeLessThan(4);
+  const handleBox = await resizeHandle.boundingBox();
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + 100);
+  await page.mouse.up();
+  expect((await filterPanel.boundingBox()).height).toBeGreaterThan(initialHeight + 40);
+
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".log-view-panel--fullscreen")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "View full screen" })).toBeVisible();
+});
+
 test("date range validation, literal/regex/wildcard modes, and unmatched lines", async ({ page }) => {
   await page.goto("/");
   await upload(page);

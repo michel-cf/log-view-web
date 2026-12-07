@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, shallowRef } from "vue";
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { apiFetch as fetch } from "./auth.js";
 
 import FileSelector from "@/components/FileSelector.vue";
@@ -38,6 +38,10 @@ let uploadTabSequence = 0;
 const uploadOpen = ref(false);
 const configurationOpen = ref(false);
 const fileConfigurationOpen = ref(false);
+const viewerFullscreen = ref(false);
+const searchFilters = ref(null);
+const filterPanelHeight = ref(360);
+let filterResizeStart = null;
 const formatsRevision = ref(0);
 const expression = shallowRef(newGroup());
 const savedFilters = shallowRef([]);
@@ -81,6 +85,59 @@ const liveTail = createLiveTail({
     liveStatus.value = "Live updates interrupted";
     liveError.value = error;
   },
+});
+
+function handleFullscreenKeydown(event) {
+  if (event.key === "Escape" && viewerFullscreen.value) viewerFullscreen.value = false;
+}
+
+function maxFilterPanelHeight() {
+  return Math.max(160, window.innerHeight - 220);
+}
+
+function resizeFilterPanel(height) {
+  filterPanelHeight.value = Math.min(maxFilterPanelHeight(), Math.max(160, height));
+}
+
+function startFilterResize(event) {
+  if (event.button !== 0) return;
+  filterResizeStart = { y: event.clientY, height: filterPanelHeight.value };
+  event.preventDefault();
+}
+
+function continueFilterResize(event) {
+  if (!filterResizeStart) return;
+  resizeFilterPanel(filterResizeStart.height + event.clientY - filterResizeStart.y);
+  event.preventDefault();
+}
+
+function stopFilterResize() {
+  filterResizeStart = null;
+}
+
+function resizeFilterPanelWithKeyboard(event) {
+  const increments = { ArrowUp: -20, ArrowDown: 20, PageUp: -100, PageDown: 100 };
+  if (event.key in increments) resizeFilterPanel(filterPanelHeight.value + increments[event.key]);
+  else if (event.key === "Home") resizeFilterPanel(160);
+  else if (event.key === "End") resizeFilterPanel(maxFilterPanelHeight());
+  else return;
+  event.preventDefault();
+}
+
+watch(logView, (value) => {
+  if (!value) viewerFullscreen.value = false;
+});
+
+watch(viewerFullscreen, async (enabled) => {
+  if (!enabled) return;
+  await nextTick();
+  resizeFilterPanel(searchFilters.value.$el.scrollHeight + 2);
+});
+
+onMounted(() => {
+  window.addEventListener("keydown", handleFullscreenKeydown);
+  window.addEventListener("pointermove", continueFilterResize);
+  window.addEventListener("pointerup", stopFilterResize);
 });
 
 function startLive() {
@@ -442,6 +499,9 @@ onBeforeUnmount(() => {
   loadVersion += 1;
   cancelSearch();
   liveTail.stop();
+  window.removeEventListener("keydown", handleFullscreenKeydown);
+  window.removeEventListener("pointermove", continueFilterResize);
+  window.removeEventListener("pointerup", stopFilterResize);
 });
 
 function loadFile(file, settings = {}, targetTabId = null) {
@@ -732,53 +792,76 @@ onMounted(async () => {
         </p>
         <p v-if="historyError" class="message message--error" role="alert">{{ historyError }}</p>
 
-        <SearchFilters
-          :model-value="expression"
-          :disabled="!logView || isLoading"
-          :searching="isSearching"
-          :error="searchError"
-          @update:model-value="editExpression"
-          @apply="applySearch"
-          @clear="clearSearch()"
+        <div
+          class="log-view-panel"
+          :class="{ 'log-view-panel--fullscreen': viewerFullscreen }"
+          :style="{ '--filter-panel-height': `${filterPanelHeight}px` }"
         >
-          <template #selection>
-            <select id="saved-filter" class="saved-filter-select" aria-label="Named filter tree"
-              :title="selectedFilter ? `${selectedFilter.name} - ${scopeLabels[selectedFilter.scope]}` : 'Named filter tree'"
-              :value="selectedFilter?.id ?? ''"
-              :disabled="isLoading || filtersLoading" @change="selectFilter($event.target.value)">
-              <option value="">Unsaved tree</option>
-              <option v-for="filter in availableFilters" :key="filter.id" :value="filter.id">
-                {{ filter.name }} - {{ scopeLabels[filter.scope] }}
-              </option>
-            </select>
-          </template>
-          <template #save>
-            <button type="button" :disabled="isLoading || filtersLoading || !!validationError(expression)"
-              @click="openFilterDialog('save')">Save filter tree</button>
-            <button v-if="filterModified" type="button" class="button--secondary"
-              :disabled="isLoading || filtersLoading"
-              @click="selectFilter(selectedFilter.id)">Revert to saved version</button>
-          </template>
-          <template #notice>
-            <p v-if="filterModified" class="filter-help">Unsaved changes.</p>
-            <p v-if="draftError" class="message message--error" role="alert">{{ draftError }}</p>
-            <p v-if="filtersError" class="message message--error" role="alert">{{ filtersError }}</p>
-            <button v-if="filtersError" type="button" :disabled="filtersLoading" @click="retryFilters">Retry saved filters</button>
-          </template>
-        </SearchFilters>
+          <SearchFilters
+            ref="searchFilters"
+            :model-value="expression"
+            :disabled="!logView || isLoading"
+            :searching="isSearching"
+            :error="searchError"
+            @update:model-value="editExpression"
+            @apply="applySearch"
+            @clear="clearSearch()"
+          >
+            <template #selection>
+              <select id="saved-filter" class="saved-filter-select" aria-label="Named filter tree"
+                :title="selectedFilter ? `${selectedFilter.name} - ${scopeLabels[selectedFilter.scope]}` : 'Named filter tree'"
+                :value="selectedFilter?.id ?? ''"
+                :disabled="isLoading || filtersLoading" @change="selectFilter($event.target.value)">
+                <option value="">Unsaved tree</option>
+                <option v-for="filter in availableFilters" :key="filter.id" :value="filter.id">
+                  {{ filter.name }} - {{ scopeLabels[filter.scope] }}
+                </option>
+              </select>
+            </template>
+            <template #save>
+              <button type="button" :disabled="isLoading || filtersLoading || !!validationError(expression)"
+                @click="openFilterDialog('save')">Save filter tree</button>
+              <button v-if="filterModified" type="button" class="button--secondary"
+                :disabled="isLoading || filtersLoading"
+                @click="selectFilter(selectedFilter.id)">Revert to saved version</button>
+            </template>
+            <template #notice>
+              <p v-if="filterModified" class="filter-help">Unsaved changes.</p>
+              <p v-if="draftError" class="message message--error" role="alert">{{ draftError }}</p>
+              <p v-if="filtersError" class="message message--error" role="alert">{{ filtersError }}</p>
+              <button v-if="filtersError" type="button" :disabled="filtersLoading" @click="retryFilters">Retry saved filters</button>
+            </template>
+          </SearchFilters>
 
-        <LogViewer
-          :log-view="logView"
-          :visible-lines="visibleLines"
-          :loading="isLoading"
-          :live-status="liveStatus"
-          :live-error="liveError"
-          @configure="fileConfigurationOpen = true"
-        >
-          <template #empty>
-            <FileHistory :entries="fileHistory" :loading="isLoading" @load="openHistoryEntry" />
-          </template>
-        </LogViewer>
+          <div
+            v-if="viewerFullscreen"
+            class="log-view-panel__resize-handle"
+            role="separator"
+            aria-label="Resize filter tree"
+            aria-orientation="horizontal"
+            :aria-valuemin="160"
+            :aria-valuemax="maxFilterPanelHeight()"
+            :aria-valuenow="filterPanelHeight"
+            tabindex="0"
+            @pointerdown="startFilterResize"
+            @keydown="resizeFilterPanelWithKeyboard"
+          />
+
+          <LogViewer
+            :log-view="logView"
+            :visible-lines="visibleLines"
+            :loading="isLoading"
+            :live-status="liveStatus"
+            :live-error="liveError"
+            :fullscreen="viewerFullscreen"
+            @configure="fileConfigurationOpen = true"
+            @toggle-fullscreen="viewerFullscreen = !viewerFullscreen"
+          >
+            <template #empty>
+              <FileHistory :entries="fileHistory" :loading="isLoading" @load="openHistoryEntry" />
+            </template>
+          </LogViewer>
+        </div>
       </div>
     </div>
   </main>
