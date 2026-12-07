@@ -133,6 +133,95 @@ Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your web browser and sign
 
 ---
 
+## Production Deployment with Gunicorn and Nginx
+
+The built-in server is intended for local use. In production, run Log View Web behind an HTTPS reverse proxy. Install Gunicorn and the Redis queue extra:
+
+```bash
+./.venv/bin/pip install gunicorn -e ".[redis]"
+```
+
+### Single Application Process
+
+Gunicorn creates one Python worker by default. A single worker does not require a message queue:
+
+```bash
+./.venv/bin/gunicorn \
+  --workers 1 \
+  --threads 100 \
+  --bind 127.0.0.1:8000 \
+  "log_view_web:create_app()"
+```
+
+Keep `--workers 1` for each Gunicorn instance. Flask-SocketIO does not support Gunicorn's internal multi-worker load balancing for this use case. To use multiple CPU cores or provide redundancy, start multiple single-worker Gunicorn instances on different ports and place them in the same Nginx upstream instead of increasing `--workers`.
+
+### Multiple Application Processes
+
+When more than one Log View Web process can handle requests, all processes must use the same message queue and channel. Install and run Redis separately, then add this to `log-view-web.yaml`:
+
+```yaml
+socketio:
+  message_queue: 'redis://127.0.0.1:6379/0'
+  channel: 'log-view-web'
+```
+
+Start one single-worker instance per port, for example:
+
+```bash
+./.venv/bin/gunicorn --workers 1 --threads 100 --bind 127.0.0.1:8001 "log_view_web:create_app()"
+./.venv/bin/gunicorn --workers 1 --threads 100 --bind 127.0.0.1:8002 "log_view_web:create_app()"
+```
+
+All instances must use the same configuration, message queue, `LOG_VIEW_WEB_DATABASE`, and `LOG_VIEW_WEB_AUTH_DATABASE`. These SQLite database files can be shared by processes on one host. Do not place them on a network filesystem; the current SQLite-backed settings and authentication stores make this topology suitable for multiple processes on one host, not multiple application hosts.
+
+### Nginx Reverse Proxy
+
+Socket.IO requires HTTP/1.1 WebSocket upgrade headers. Multiple application processes also require sticky routing so all requests from a client reach the same process:
+
+```nginx
+upstream log_view_web {
+    # Required when this upstream contains multiple application processes.
+    ip_hash;
+    server 127.0.0.1:8001;
+    server 127.0.0.1:8002;
+}
+
+server {
+    listen 443 ssl;
+    server_name logs.example.com;
+
+    ssl_certificate /etc/letsencrypt/live/logs.example.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/logs.example.com/privkey.pem;
+
+    location /socket.io {
+        proxy_pass http://log_view_web;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+        proxy_read_timeout 600s;
+        proxy_send_timeout 600s;
+    }
+
+    location / {
+        proxy_pass http://log_view_web;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+If only one Gunicorn instance is used, point `proxy_pass` directly to `http://127.0.0.1:8000` or keep an upstream with one server; `ip_hash` and the message queue are then unnecessary. When Nginx terminates HTTPS, set `LOG_VIEW_WEB_COOKIE_SECURE=true` (or `auth.cookie_secure: true`) so authentication cookies are only sent over HTTPS. Restrict the Gunicorn ports and Redis to localhost or a private network.
+
+---
+
 ## Configuration
 
 Log View Web is configured via `log-view-web.yaml` in the working directory (copy from `log-view-web.example.yaml`).
@@ -238,7 +327,7 @@ auth:
 
 ### Optional Message Queue (Multi-Process Deployments)
 
-For multi-process deployments behind a load balancer, configure a shared message queue for WebSocket synchronization:
+For multi-process deployments behind a load balancer, configure a shared message queue for Socket.IO synchronization. Every process must use the same queue URL and channel, and the reverse proxy must use sticky routing as shown in [Production Deployment with Gunicorn and Nginx](#production-deployment-with-gunicorn-and-nginx):
 
 ```yaml
 socketio:
