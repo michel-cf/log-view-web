@@ -68,6 +68,7 @@ def test_load_reuses_upload_contract_and_parser(source):
     assert response.json == {
         **upload.json, "filename": str(logs / "app.log"),
         "live": True,
+        "location": {"id": "app", "name": "Application"},
         "filter_context": response.json["filter_context"],
     }
     identity = asdict(FileIdentity.server(logs / "app.log"))

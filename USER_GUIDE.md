@@ -12,6 +12,7 @@ This guide explains how to use the **Log View Web** browser interface to view, t
    - [Remote Agent Locations](#remote-agent-locations)
    - [Uploading Local Log Files](#uploading-local-log-files)
    - [Rolled and Compressed Files](#rolled-and-compressed-files)
+   - [Local File History](#local-file-history)
 3. [Remote Log Reading Agent Setup](#remote-log-reading-agent-setup)
    - [Running the Go Agent](#running-the-go-agent)
    - [Installing as a Daemon / Service](#installing-as-a-daemon--service)
@@ -96,6 +97,14 @@ The **Files** sidebar on the left displays all available log files and upload op
 
 - **Rolled Snapshots:** Logs with configured rollover rules display an expandable **Rolled files (N)** list directly beneath the active log. Click any rolled file to view that historical snapshot.
 - **Compressed Archives:** The viewer natively decompresses and streams `.gz`, `.tar.gz`, and `.tgz` files (up to 256 MiB decompressed). No manual extraction is needed.
+
+### Local File History
+
+Successfully opened files are recorded in this browser's local storage, newest first. Opening a file again moves its entry to the top; only the 50 most recent files are retained. Failed loads do not change history.
+
+Each entry stores the location's display name, the filename, and a reference containing the configured location ID and exact filename (including rolled or compressed filenames). Upload entries use the label **Uploaded files** and record the filename, size, and last-modified time instead: browsers do not expose a reusable local path, so an upload must be selected again. File contents are not stored in history.
+
+History collection is automatic; browsing history and reopening entries are not available yet. History survives page reloads, is shared by users of this browser profile on the same site, and is not synchronized to the server. Clearing the site's browser data removes it. If storage is unavailable or the history is damaged, an error is shown without preventing the log from opening.
 
 ---
 

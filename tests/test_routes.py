@@ -111,3 +111,7 @@ locations:
     assert len(files_resp.json["files"]) == 1
     assert files_resp.json["files"][0]["name"] == "service.log"
     assert files_resp.json["error"] is None
+
+    log_resp = client.post("/api/locations/local-node/log", json={"filename": "service.log"})
+    assert log_resp.status_code == 200
+    assert log_resp.json["location"] == {"id": "local-node", "name": "Local Node"}

@@ -13,6 +13,7 @@ import { appliesTo, copyTree, filterApi, scopeLabels } from "@/savedFilters.js";
 import { fields, newGroup, validationError } from "@/search.js";
 import { createSearchRunner, SearchCancelledError } from "@/searchRunner.js";
 import { createLiveTail, mergeTail } from "@/liveTail.js";
+import { recordFileHistory } from "@/fileHistory.js";
 
 const props = defineProps({
   authControls: { type: Boolean, default: false },
@@ -23,6 +24,7 @@ const emit = defineEmits(["signout"]);
 
 const logView = shallowRef(null);
 const errorMessage = ref("");
+const historyError = ref("");
 const isLoading = ref(false);
 const selectedSource = shallowRef(null);
 const loadedUpload = shallowRef(null);
@@ -324,6 +326,25 @@ function parserSaved(parserId) {
   }
 }
 
+function rememberFile(source, upload, payload) {
+  try {
+    recordFileHistory(source ? {
+      location: payload.location.name,
+      filename: source.filename,
+      reference: { kind: "location", locationId: source.locationId, filename: source.filename },
+    } : {
+      location: "Uploaded files",
+      filename: upload.name,
+      reference: {
+        kind: "upload", filename: upload.name, size: upload.size, lastModified: upload.lastModified,
+      },
+    });
+    historyError.value = "";
+  } catch (error) {
+    historyError.value = `Could not store the file history in this browser: ${error.message}`;
+  }
+}
+
 async function loadLog(url, options, source, upload = null) {
   if (disposed || isLoading.value) return;
   const version = ++loadVersion;
@@ -355,6 +376,7 @@ async function loadLog(url, options, source, upload = null) {
       updateFilterUrl(false);
     }
     if (!initializing) persistDraft();
+    rememberFile(source, upload, payload);
     loaded = true;
     return true;
   } catch (error) {
@@ -463,6 +485,7 @@ onMounted(async () => {
         <p v-if="errorMessage && !uploadOpen" class="message message--error" role="alert">
           {{ errorMessage }}
         </p>
+        <p v-if="historyError" class="message message--error" role="alert">{{ historyError }}</p>
 
         <SearchFilters
           :model-value="expression"

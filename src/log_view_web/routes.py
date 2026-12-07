@@ -405,12 +405,15 @@ def upload_log():
 
 def _replace_view(
     view: LogView, identity: FileIdentity, family: FileIdentity | None = None, *, live: bool = False,
+    location: LogLocation | None = None,
 ):
     global _current_view
     with _view_lock:
         _current_view = view
 
     payload = view.to_dict()
+    if location is not None:
+        payload["location"] = {"id": location.id, "name": location.name}
     if live:
         payload["live"] = True
     payload["filter_context"] = {
@@ -533,4 +536,4 @@ def load_location_log(location_id: str):
         _settings().save_file_settings(
             identity, FileSettings(parser_format, line_buffer_size), _default_line_buffer_size(),
         )
-    return _replace_view(view, file_identity, identity, live=live)
+    return _replace_view(view, file_identity, identity, live=live, location=location)
