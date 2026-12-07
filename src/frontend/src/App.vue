@@ -4,6 +4,7 @@ import { apiFetch as fetch } from "./auth.js";
 
 import FileSelector from "@/components/FileSelector.vue";
 import FileLocations from "@/components/FileLocations.vue";
+import FileHistory from "@/components/FileHistory.vue";
 import FileConfigurationDialog from "@/components/FileConfigurationDialog.vue";
 import LogViewer from "@/components/LogViewer.vue";
 import SearchFilters from "@/components/SearchFilters.vue";
@@ -13,7 +14,7 @@ import { appliesTo, copyTree, filterApi, scopeLabels } from "@/savedFilters.js";
 import { fields, newGroup, validationError } from "@/search.js";
 import { createSearchRunner, SearchCancelledError } from "@/searchRunner.js";
 import { createLiveTail, mergeTail } from "@/liveTail.js";
-import { recordFileHistory } from "@/fileHistory.js";
+import { readFileHistory, recordFileHistory } from "@/fileHistory.js";
 
 const props = defineProps({
   authControls: { type: Boolean, default: false },
@@ -25,6 +26,7 @@ const emit = defineEmits(["signout"]);
 const logView = shallowRef(null);
 const errorMessage = ref("");
 const historyError = ref("");
+const fileHistory = shallowRef([]);
 const isLoading = ref(false);
 const selectedSource = shallowRef(null);
 const loadedUpload = shallowRef(null);
@@ -295,6 +297,18 @@ function openUpload() {
   uploadOpen.value = true;
 }
 
+function openHistoryEntry(entry) {
+  if (isLoading.value) return;
+  if (entry.reference.kind === "upload") {
+    openUpload();
+  } else {
+    loadSource({
+      locationId: entry.reference.locationId,
+      filename: entry.reference.filename,
+    });
+  }
+}
+
 async function uploadFile(file) {
   if (await loadFile(file)) uploadOpen.value = false;
 }
@@ -394,6 +408,11 @@ async function loadLog(url, options, source, upload = null) {
 }
 
 onMounted(async () => {
+  try {
+    fileHistory.value = readFileHistory();
+  } catch (error) {
+    historyError.value = `Could not restore the file history from this browser: ${error.message}`;
+  }
   const key = draftKey();
   try {
     const params = new URLSearchParams(window.location.search);
@@ -529,7 +548,11 @@ onMounted(async () => {
           :live-status="liveStatus"
           :live-error="liveError"
           @configure="fileConfigurationOpen = true"
-        />
+        >
+          <template #empty>
+            <FileHistory :entries="fileHistory" :loading="isLoading" @load="openHistoryEntry" />
+          </template>
+        </LogViewer>
       </div>
     </div>
   </main>

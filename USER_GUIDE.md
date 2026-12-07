@@ -104,7 +104,9 @@ Successfully opened files are recorded in this browser's local storage, newest f
 
 Each entry stores the location's display name, the filename, and a reference containing the configured location ID and exact filename (including rolled or compressed filenames). Upload entries use the label **Uploaded files** and record the filename, size, and last-modified time instead: browsers do not expose a reusable local path, so an upload must be selected again. File contents are not stored in history.
 
-History collection is automatic; browsing history and reopening entries are not available yet. History survives page reloads, is shared by users of this browser profile on the same site, and is not synchronized to the server. Clearing the site's browser data removes it. If storage is unavailable or the history is damaged, an error is shown without preventing the log from opening.
+When no log is loaded, **Recent files** appears beneath **No log loaded**, showing the 10 most recent entries with their filenames and location names. Click **Show all** to expand the list, or **Show fewer** to collapse it. Select a configured file to open it and move it to the top of history. Selecting an upload opens the upload dialog so you can select the file again. If a configured file is no longer available, an error is shown and the history remains available to choose another file.
+
+History survives page reloads, is shared by users of this browser profile on the same site, and is not synchronized to the server. Clearing the site's browser data removes it. If storage is unavailable or the history is damaged, an error is shown without preventing the log from opening.
 
 ---
 

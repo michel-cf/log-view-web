@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FILE_HISTORY_KEY, FILE_HISTORY_LIMIT, recordFileHistory } from "../src/fileHistory.js";
+import { FILE_HISTORY_KEY, FILE_HISTORY_LIMIT, readFileHistory, recordFileHistory } from "../src/fileHistory.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -17,6 +17,15 @@ function entry(filename, locationId = "app", location = "Application logs") {
 function read(storage) {
   return JSON.parse(storage.getItem(FILE_HISTORY_KEY));
 }
+
+test("reads existing history in order, bounded to 50, without changing storage", () => {
+  const storage = memoryStorage();
+  assert.deepEqual(readFileHistory(storage), []);
+  const entries = Array.from({ length: 53 }, (_, i) => entry(`${i}.log`));
+  storage.setItem(FILE_HISTORY_KEY, JSON.stringify(entries));
+  assert.deepEqual(readFileHistory(storage), entries.slice(0, 50));
+  assert.deepEqual(read(storage), entries);
+});
 
 test("persists display labels and complete source references newest first", () => {
   const storage = memoryStorage();
@@ -73,6 +82,7 @@ test("reports corrupt history without overwriting it", () => {
     { ...entry("app.log"), reference: { kind: "location", filename: "app.log" } },
   ])]) {
     storage.setItem(FILE_HISTORY_KEY, invalid);
+    assert.throws(() => readFileHistory(storage));
     assert.throws(() => recordFileHistory(entry("new.log"), storage));
     assert.equal(storage.getItem(FILE_HISTORY_KEY), invalid);
   }
@@ -82,6 +92,9 @@ test("rejects invalid new entries and propagates storage failures", () => {
   const storage = memoryStorage();
   assert.throws(() => recordFileHistory({}, storage), /entry is invalid/);
   assert.equal(storage.getItem(FILE_HISTORY_KEY), null);
+  assert.throws(() => readFileHistory({
+    getItem() { throw new Error("Access denied"); },
+  }), /Access denied/);
   assert.throws(() => recordFileHistory(entry("app.log"), {
     getItem() { throw new Error("Access denied"); },
   }), /Access denied/);

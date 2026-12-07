@@ -15,7 +15,7 @@
 - **Advanced Tree-Based Filtering & Search:** Combine field constraints with literal, wildcard, and regular expression message searches using nested `AND` and `OR` logic trees.
 - **Multiline & Stack Trace Grouping:** Continuation lines and stack traces remain grouped with their parent log entry during search and filtering.
 - **Saved Filters & Bookmarkable URLs:** Save reusable filter definitions, share exact views using URL parameters, and automatically preserve local drafts in browser storage.
-- **Local File History:** Automatically retain the 50 most recently opened files with display names and source references in browser storage, ready for a future history interface.
+- **Local File History:** Retain the 50 most recently opened files in browser storage and reopen them from the empty viewer's recent-files list, showing 10 initially with an option to expand.
 - **Pluggable Multi-Provider Authentication:** Flexible authentication architecture supporting local YAML credentials (PBKDF2-SHA256), LDAP/Active Directory, Microsoft Entra ID (OIDC) Single Sign-On, or opt-in anonymous mode for local homelab environments. Session management is backed by server-side SQLite stores, CSRF validation, and HttpOnly cookies.
 
 ---

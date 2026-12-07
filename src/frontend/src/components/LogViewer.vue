@@ -84,6 +84,8 @@ watch([() => props.visibleLines, autoScroll], () => {
       </div>
     </div>
 
+    <slot v-if="!logView" name="empty" />
+
     <p v-if="liveError" class="message message--error" role="alert">{{ liveError }}</p>
     <p v-if="logView?.truncated" class="message message--warning">
       Only the {{ logView.live ? "latest" : "first" }}

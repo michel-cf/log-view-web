@@ -23,13 +23,18 @@ function sameFile(left, right) {
       : a.size === b.size && a.lastModified === b.lastModified);
 }
 
-export function recordFileHistory(entry, storage = window.localStorage) {
-  if (!isEntry(entry)) throw new Error("The file history entry is invalid.");
+export function readFileHistory(storage = window.localStorage) {
   const stored = storage.getItem(FILE_HISTORY_KEY);
   const history = stored === null ? [] : JSON.parse(stored);
   if (!Array.isArray(history) || !history.every(isEntry)) {
     throw new Error("The stored file history is invalid.");
   }
+  return history.slice(0, FILE_HISTORY_LIMIT);
+}
+
+export function recordFileHistory(entry, storage = window.localStorage) {
+  if (!isEntry(entry)) throw new Error("The file history entry is invalid.");
+  const history = readFileHistory(storage);
   const updated = [entry, ...history.filter((item) => !sameFile(item, entry))]
     .slice(0, FILE_HISTORY_LIMIT);
   storage.setItem(FILE_HISTORY_KEY, JSON.stringify(updated));

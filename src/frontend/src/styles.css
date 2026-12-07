@@ -628,6 +628,32 @@ h1 {
   color: #68748a;
 }
 
+.file-history {
+  padding: 1rem;
+}
+
+.file-history h3 {
+  margin: 0;
+}
+
+.file-history__list {
+  list-style: none;
+  margin: 0.5rem 0;
+  padding: 0;
+}
+
+.file-history__file {
+  display: grid;
+  gap: 0.25rem;
+  padding: 0.65rem;
+}
+
+.file-history__location,
+.file-history__hint {
+  color: #526078;
+  overflow-wrap: anywhere;
+}
+
 .message {
   padding: 0.8rem 1rem;
   border-radius: 0.4rem;
