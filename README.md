@@ -292,6 +292,8 @@ Log View Web is built on the following open-source libraries:
 | **simple-websocket** | MIT | [https://simple-websocket.readthedocs.io/](https://simple-websocket.readthedocs.io/) | Simple WebSocket server implementation for Python |
 | **PyYAML** | MIT | [https://pyyaml.org/](https://pyyaml.org/) | YAML parsing for configuration and user account files |
 | **regex** | Apache-2.0 / CNRI | [https://github.com/mrabarnett/mrab-regex](https://github.com/mrabarnett/mrab-regex) | Advanced regular expression engine with timeout support for parsing |
+| **grpcio** | Apache-2.0 | [https://grpc.io/](https://grpc.io/) | gRPC client transport for remote log-agent communication |
+| **protobuf** | BSD-3-Clause | [https://protobuf.dev/](https://protobuf.dev/) | Protocol Buffers serialization for remote log-agent communication |
 | **Click** | BSD-3-Clause | [https://click.palletsprojects.com/](https://click.palletsprojects.com/) | Command-line interface utilities and password hashing CLI |
 | **ldap3** *(optional)* | LGPL-3.0 / BSD | [https://github.com/cannatag/ldap3](https://github.com/cannatag/ldap3) | LDAP and Active Directory client for enterprise authentication |
 | **Authlib** *(optional)* | BSD-3-Clause | [https://authlib.org/](https://authlib.org/) | OpenID Connect / OAuth2 client for Microsoft Entra ID SSO |
@@ -299,6 +301,20 @@ Log View Web is built on the following open-source libraries:
 | **kombu** *(optional)* | BSD-3-Clause | [https://kombu.readthedocs.io/](https://kombu.readthedocs.io/) | AMQP/RabbitMQ messaging library for multi-process Socket.IO |
 | **kafka-python** *(optional)* | Apache-2.0 | [https://github.com/dpkp/kafka-python](https://github.com/dpkp/kafka-python) | Apache Kafka client for multi-process Socket.IO |
 | **pytest** *(dev)* | MIT | [https://pytest.org/](https://pytest.org/) | Automated unit and integration testing framework |
+
+### Remote Agent Libraries (Go)
+
+| Library | License | Main URL | Purpose |
+| --- | --- | --- | --- |
+| **github.com/kardianos/service** | MIT | [https://github.com/kardianos/service](https://github.com/kardianos/service) | Cross-platform service installation and lifecycle management |
+| **google.golang.org/grpc** | Apache-2.0 | [https://google.golang.org/grpc](https://google.golang.org/grpc) | gRPC server and client framework for remote log access |
+| **google.golang.org/protobuf** | BSD-3-Clause | [https://google.golang.org/protobuf](https://google.golang.org/protobuf) | Protocol Buffers runtime for generated agent messages |
+| **github.com/golang/protobuf** *(indirect)* | BSD-3-Clause | [https://github.com/protocolbuffers/protobuf-go](https://github.com/protocolbuffers/protobuf-go) | Legacy Protocol Buffers compatibility support |
+| **github.com/google/go-cmp** *(indirect)* | BSD-3-Clause | [https://github.com/google/go-cmp](https://github.com/google/go-cmp) | Go value comparison support used by protobuf dependencies |
+| **golang.org/x/net** *(indirect)* | BSD-3-Clause | [https://cs.opensource.google/go/x/net/](https://cs.opensource.google/go/x/net/) | Extended networking packages used by gRPC |
+| **golang.org/x/sys** *(indirect)* | BSD-3-Clause | [https://cs.opensource.google/go/x/sys/](https://cs.opensource.google/go/x/sys/) | Low-level operating-system interfaces used by Go dependencies |
+| **golang.org/x/text** *(indirect)* | BSD-3-Clause | [https://cs.opensource.google/go/x/text/](https://cs.opensource.google/go/x/text/) | Extended text processing packages used by Go dependencies |
+| **google.golang.org/genproto/googleapis/rpc** *(indirect)* | BSD-3-Clause | [https://github.com/googleapis/go-genproto](https://github.com/googleapis/go-genproto) | Generated Google API and RPC message definitions |
 
 ### Frontend Libraries (JavaScript / TypeScript)
 
