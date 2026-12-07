@@ -73,12 +73,12 @@ onBeforeUnmount(() => window.removeEventListener("authentication-expired", expir
 
 <template>
   <template v-if="username">
-    <div v-if="!anonymous" class="auth-bar">
-      <span>Signed in as {{ username }}</span>
-      <button type="button" :disabled="busy" @click="logout">Sign out</button>
-      <p v-if="error" class="message message--error" role="alert">{{ error }}</p>
-    </div>
-    <App />
+    <App
+      :auth-controls="!anonymous"
+      :auth-busy="busy"
+      :auth-error="anonymous ? '' : error"
+      @signout="logout"
+    />
   </template>
   <main v-else class="auth-login">
     <h1>Log View Web</h1>
@@ -112,7 +112,6 @@ onBeforeUnmount(() => window.removeEventListener("authentication-expired", expir
 </template>
 
 <style scoped>
-.auth-bar { display: flex; align-items: center; gap: 1rem; padding: 0.5rem 1.5rem; }
 .auth-login { max-width: 28rem; margin: 4rem auto; padding: 1.5rem; }
 form { display: grid; gap: 0.75rem; }
 .sso-providers { display: grid; gap: 0.75rem; margin-bottom: 0.75rem; }

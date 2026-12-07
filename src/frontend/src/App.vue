@@ -14,6 +14,13 @@ import { fields, newGroup, validationError } from "@/search.js";
 import { createSearchRunner, SearchCancelledError } from "@/searchRunner.js";
 import { createLiveTail, mergeTail } from "@/liveTail.js";
 
+const props = defineProps({
+  authControls: { type: Boolean, default: false },
+  authBusy: { type: Boolean, default: false },
+  authError: { type: String, default: "" },
+});
+const emit = defineEmits(["signout"]);
+
 const logView = shallowRef(null);
 const errorMessage = ref("");
 const isLoading = ref(false);
@@ -406,6 +413,10 @@ onMounted(async () => {
         <button type="button" :disabled="isLoading" @click="configurationOpen = true">
           Configuration
         </button>
+        <template v-if="props.authControls">
+          <button type="button" :disabled="props.authBusy" @click="emit('signout')">Sign out</button>
+          <p v-if="props.authError" class="message message--error" role="alert">{{ props.authError }}</p>
+        </template>
       </div>
     </header>
 

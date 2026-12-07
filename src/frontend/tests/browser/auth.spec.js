@@ -4,7 +4,7 @@ async function login(page) {
   await page.getByLabel("Username", { exact: true }).fill("browser-test");
   await page.getByLabel("Password", { exact: true }).fill("browser-test-password");
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
-  await expect(page.getByText("Signed in as browser-test")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
 }
 
 test("login protects the viewer, persists across reload, and logout revokes access", async ({ page }) => {
@@ -21,7 +21,7 @@ test("login protects the viewer, persists across reload, and logout revokes acce
   await login(page);
   await expect(page.getByRole("button", { name: "Configuration", exact: true })).toBeVisible();
   await page.reload();
-  await expect(page.getByText("Signed in as browser-test")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect(page.getByLabel("Password", { exact: true })).toBeVisible();
   expect((await page.request.get("/api/locations")).status()).toBe(401);

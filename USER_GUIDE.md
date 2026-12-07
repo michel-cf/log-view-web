@@ -54,7 +54,7 @@ If corporate SSO is configured:
 When `auth.anonymous: true` is configured for local or homelab environments:
 - The login gate is bypassed automatically.
 - A secure anonymous session is transparently issued upon page load, granting immediate access to the log viewer.
-- The top sign-out bar is hidden during anonymous operation.
+- The sign-out control is hidden during anonymous operation.
 
 > **Session Security:**
 > - Sessions remain valid for **8 hours** (tracked via secure HttpOnly session cookies).
