@@ -9,6 +9,7 @@ This guide explains how to use the **Log View Web** browser interface to view, t
 1. [Accessing the Viewer & Signing In](#accessing-the-viewer--signing-in)
 2. [Browsing & Loading Log Files](#browsing--loading-log-files)
    - [Configured Server Locations](#configured-server-locations)
+   - [Working with File Tabs](#working-with-file-tabs)
    - [Remote Agent Locations](#remote-agent-locations)
    - [Uploading Local Log Files](#uploading-local-log-files)
    - [Rolled and Compressed Files](#rolled-and-compressed-files)
@@ -74,6 +75,15 @@ The **Files** sidebar on the left displays all available log files and upload op
 - **Expand Folders:** Click on any location header to view the matching log files located in that directory on the server.
 - **Select File:** Click on any filename to load its contents into the main viewer.
 - **Refresh Files:** Click the **Refresh files** button above the sidebar to rescan server directories for newly added, removed, or resized files.
+
+### Working with File Tabs
+
+- Each configured file or local upload opens in a tab above the viewer. Click a tab to return to its loaded snapshot, filters, and search results without reading the file again.
+- Click the **x** on a tab to close it. Closing the selected tab activates the next tab, or the previous tab when the selected tab was last.
+- Click **Close others** to keep only the selected tab, or **Close all** to clear the workspace.
+- Only the selected configured file is stored in the browser URL. Refreshing the page therefore reopens that file as a single tab; other open tabs are intentionally not restored.
+- Local uploads remain available as tabs only until the page is refreshed. Browsers do not allow applications to reopen local files automatically.
+- Live tailing runs only for the selected tab and resumes when you return to a live configured log.
 
 ### Remote Agent Locations
 
@@ -284,7 +294,7 @@ The viewer groups unparsed continuation lines (such as Java stack traces or mult
 
 ### Draft Recovery & URL Sharing
 
-- **Shareable URLs:** Loading a file and selecting a saved filter updates the browser URL with query parameters (e.g., `?location=app&file=server.log&filter=error-investigation`). Bookmarking or sharing this link restores the exact file and filter tree.
+- **Shareable URLs:** Selecting a configured-file tab and a saved filter updates the browser URL with query parameters (e.g., `?location=app&file=server.log&filter=error-investigation`). Bookmarking, sharing, or refreshing this link restores that selected file and filter as one tab, not the other tabs in the current workspace.
 - **Local Draft Recovery:** Unsaved filter modifications are automatically saved to your browser's local storage. Refreshing or reopening the page seamlessly restores your in-progress draft.
 - **Revert to Saved Version:** If you modify a saved filter draft, click **Revert to saved version** to discard unsaved edits and restore the original saved definition.
 

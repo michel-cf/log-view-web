@@ -7,7 +7,7 @@ test.beforeEach(async ({ page }) => {
 async function openApplication(page) {
   await page.goto("/");
   await page.getByText("Application logs", { exact: true }).click();
-  return page.getByRole("button", { name: /application\.log/ });
+  return page.locator('.source-file[title="application.log"]');
 }
 
 test("configured locations expand, show sizes, load parsed files, and preserve filters on failure", async ({ page }) => {
@@ -57,7 +57,7 @@ test("configured locations expand, show sizes, load parsed files, and preserve f
 test("configured file URLs auto-load on reload and can be opened directly", async ({ page, context }) => {
   await page.goto("/?location=application&file=application.log");
   await expect(page.locator(".viewer__header h2")).toHaveText(/application\.log$/);
-  await expect(page.getByRole("button", { name: /application\.log/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.locator('.source-file[title="application.log"]')).toHaveAttribute("aria-current", "true");
 
   await page.reload();
   await expect(page.locator(".log-line")).toHaveCount(2);
@@ -65,6 +65,68 @@ test("configured file URLs auto-load on reload and can be opened directly", asyn
   const sharedPage = await context.newPage();
   await sharedPage.goto(page.url());
   await expect(sharedPage.locator(".viewer__header h2")).toHaveText(/application\.log$/);
+});
+
+test("file tabs switch without reloading and only the active tab survives refresh", async ({ page }) => {
+  let logRequests = 0;
+  await page.route("**/api/locations/application/log", async (route) => {
+    logRequests += 1;
+    await route.continue();
+  });
+  const application = await openApplication(page);
+  await application.click();
+  await page.getByRole("button", { name: "Add filter", exact: true }).click();
+  await page.locator(".filter-editor").getByLabel("Value", { exact: true }).fill("plain");
+  await page.getByRole("button", { name: "Apply", exact: true }).click();
+  await page.getByRole("button", { name: /other\.log/ }).click();
+
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(page.getByRole("tab", { name: "other.log", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\?location=application&file=other\.log$/);
+  expect(logRequests).toBe(2);
+
+  await application.click();
+  await expect(page.locator(".viewer__header h2")).toHaveText(/application\.log$/);
+  await expect(application).toHaveAttribute("aria-current", "true");
+  await expect(page.locator(".filter-tree__item")).toHaveCount(1);
+  await expect(page).toHaveURL(/\?location=application&file=application\.log$/);
+  expect(logRequests).toBe(2);
+
+  await page.getByRole("tab", { name: "other.log", exact: true }).click();
+  await page.getByRole("tab", { name: "application.log", exact: true }).click();
+  await expect(page.locator(".filter-tree__item")).toHaveCount(1);
+  await page.reload();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "application.log", exact: true })).toHaveAttribute("aria-selected", "true");
+  expect(logRequests).toBe(3);
+});
+
+test("tabs support individual close, close others, and close all", async ({ page }) => {
+  const application = await openApplication(page);
+  await application.click();
+  const other = page.getByRole("button", { name: /other\.log/ });
+  await other.click();
+  await page.getByRole("tab", { name: "application.log", exact: true }).click();
+
+  await page.getByRole("tab", { name: "application.log", exact: true })
+    .locator("..").getByRole("button", { name: "Close tab", exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "other.log", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\?location=application&file=other\.log$/);
+  await expect(page.getByRole("button", { name: "Close others", exact: true })).toBeDisabled();
+
+  await application.click();
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await page.getByRole("button", { name: "Close others", exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "application.log", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  await other.click();
+  await page.getByRole("button", { name: "Close all", exact: true }).click();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator(".viewer__header h2")).toHaveText("No log loaded");
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("button", { name: "Close all", exact: true })).toBeDisabled();
 });
 
 test("empty and unavailable locations, refresh errors, and configuration guidance", async ({ page }) => {
@@ -165,7 +227,9 @@ test("uploads stay out of the workspace and open beside refresh with keyboard di
   expect(uploadBounds.x + uploadBounds.width).toBeLessThan(refreshBounds.x);
   const filtersBounds = await page.locator(".search-controls").boundingBox();
   const filesBounds = await page.locator(".file-locations").boundingBox();
-  expect(filtersBounds.y).toBe(filesBounds.y);
+  const tabsBounds = await page.locator(".log-tabs").boundingBox();
+  expect(tabsBounds.y).toBe(filesBounds.y);
+  expect(filtersBounds.y).toBeGreaterThan(tabsBounds.y);
 
   await upload.focus();
   await page.keyboard.press("Enter");
@@ -218,4 +282,9 @@ test("upload popup shows failures, prevents duplicate loads, and closes after a 
   await expect(page.locator(".log-line__text")).toHaveText(["popup upload"]);
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("tab", { name: "popup-upload.log", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  await page.reload();
+  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator(".viewer__header h2")).toHaveText("No log loaded");
 });
