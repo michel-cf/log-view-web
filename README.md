@@ -133,6 +133,16 @@ On **Windows (PowerShell)**:
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your web browser and sign in.
 
+To make the built-in development server accessible from other devices on the
+network, add `--bind-all`:
+
+```bash
+./.venv/bin/python -m log_view_web --bind-all
+```
+
+This listens on all network interfaces (`0.0.0.0`). Only use it on a trusted
+network; use the production deployment below for internet-facing access.
+
 ---
 
 ## Production Deployment with Gunicorn and Nginx
