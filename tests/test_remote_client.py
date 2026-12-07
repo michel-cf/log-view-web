@@ -2,6 +2,7 @@ from concurrent import futures
 import re
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from pathlib import Path
@@ -246,7 +247,9 @@ def test_remote_client_e2e_with_go_agent(tmp_path: Path):
     app_log = log_dir / "server.log"
     app_log.write_text("2026-12-05 12:00:00 [INFO] Go Agent E2E Test\n2026-12-05 12:00:01 [WARN] Warning line\n", encoding="utf-8")
 
-    agent_bin = Path(__file__).resolve().parent.parent / "bin" / "log-view-agent"
+    bin_dir = Path(__file__).resolve().parent.parent / "bin"
+    binary_name = "log-view-agent-windows-amd64.exe" if sys.platform == "win32" else "log-view-agent"
+    agent_bin = bin_dir / binary_name
     if not agent_bin.is_file():
         pytest.skip("Go log-view-agent binary not yet built")
 
