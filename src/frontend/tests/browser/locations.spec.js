@@ -129,6 +129,29 @@ test("tabs support individual close, close others, and close all", async ({ page
   await expect(page.getByRole("button", { name: "Close all", exact: true })).toBeDisabled();
 });
 
+test("new tab is unique and the next new file replaces it", async ({ page }) => {
+  const application = await openApplication(page);
+  await application.click();
+  const newTabButton = page.getByRole("button", { name: "New tab", exact: true });
+
+  await newTabButton.click();
+  await expect(page.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "No log loaded" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Recent files" })).toBeVisible();
+
+  await page.getByRole("tab", { name: "application.log", exact: true }).click();
+  await newTabButton.click();
+  await expect(page.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(1);
+  await expect(page.getByRole("tab", { name: "New tab", exact: true })).toHaveAttribute("aria-selected", "true");
+
+  await page.locator('aside[aria-label="Log file locations"]')
+    .getByText("Application logs", { exact: true }).click();
+  await page.getByRole("button", { name: /other\.log/ }).click();
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(page.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("tab", { name: "other.log", exact: true })).toHaveAttribute("aria-selected", "true");
+});
+
 test("empty and unavailable locations, refresh errors, and configuration guidance", async ({ page }) => {
   await page.goto("/");
   await page.getByText("No matches", { exact: true }).click();

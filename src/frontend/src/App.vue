@@ -33,6 +33,7 @@ const selectedSource = shallowRef(null);
 const loadedUpload = shallowRef(null);
 const tabs = shallowRef([]);
 const activeTabId = ref(null);
+const EMPTY_TAB_ID = "empty";
 let uploadTabSequence = 0;
 const uploadOpen = ref(false);
 const configurationOpen = ref(false);
@@ -170,6 +171,28 @@ function resetActiveView() {
   draftError.value = "";
   liveStatus.value = "";
   liveError.value = "";
+}
+
+function openEmptyTab() {
+  if (isLoading.value || tabs.value.length === 0) return;
+  const existing = tabs.value.find((tab) => tab.id === EMPTY_TAB_ID);
+  if (existing) {
+    selectTab(existing.id);
+    return;
+  }
+  cancelSearch();
+  liveTail.stop();
+  saveActiveTab();
+  resetActiveView();
+  const tab = {
+    id: EMPTY_TAB_ID,
+    label: "New tab",
+    ...captureActiveState(),
+  };
+  tabs.value = [...tabs.value, tab];
+  activeTabId.value = tab.id;
+  fileConfigurationOpen.value = false;
+  syncActiveUrl();
 }
 
 function selectTab(id) {
@@ -441,7 +464,7 @@ function openHistoryEntry(entry) {
   if (entry.reference.kind === "upload") {
     openUpload();
   } else {
-    loadSource({
+    openSource({
       locationId: entry.reference.locationId,
       filename: entry.reference.filename,
     });
@@ -449,7 +472,8 @@ function openHistoryEntry(entry) {
 }
 
 async function uploadFile(file) {
-  if (await loadFile(file)) uploadOpen.value = false;
+  const targetTabId = activeTabId.value === EMPTY_TAB_ID ? EMPTY_TAB_ID : null;
+  if (await loadFile(file, {}, targetTabId)) uploadOpen.value = false;
 }
 
 function loadSource(source, settings = {}, targetTabId = null) {
@@ -468,9 +492,11 @@ function openSource(source) {
   const existing = tabs.value.find((tab) => tab.id === sourceTabId(source));
   if (existing) {
     selectTab(existing.id);
+    rememberFile(existing.source, existing.upload, existing.logView);
     return Promise.resolve(true);
   }
-  return loadSource(source);
+  const targetTabId = activeTabId.value === EMPTY_TAB_ID ? EMPTY_TAB_ID : null;
+  return loadSource(source, {}, targetTabId);
 }
 
 async function applyFileSettings(settings) {
@@ -504,6 +530,7 @@ function rememberFile(source, upload, payload) {
         kind: "upload", filename: upload.name, size: upload.size, lastModified: upload.lastModified,
       },
     });
+    fileHistory.value = readFileHistory();
     historyError.value = "";
   } catch (error) {
     historyError.value = `Could not store the file history in this browser: ${error.message}`;
@@ -546,7 +573,19 @@ async function loadLog(url, options, source, upload = null, targetTabId = null) 
       liveStatus: "",
       liveError: "",
     };
-    if (targetTabId) {
+    if (targetTabId === EMPTY_TAB_ID) {
+      const id = source
+        ? sourceTabId(source)
+        : `upload:${++uploadTabSequence}`;
+      const tab = {
+        id,
+        label: source?.filename || upload?.name || payload.filename || "Uploaded log",
+        ...state,
+      };
+      tabs.value = tabs.value.map((item) => item.id === EMPTY_TAB_ID ? tab : item);
+      activeTabId.value = id;
+      restoreTab(tab);
+    } else if (targetTabId) {
       Object.assign(tabs.value.find((tab) => tab.id === targetTabId) ?? {}, state);
       restoreTab({ ...state });
       saveActiveTab();
@@ -683,6 +722,7 @@ onMounted(async () => {
           :disabled="isLoading"
           @select="selectTab"
           @close="closeTab"
+          @open="openEmptyTab"
           @close-others="closeOtherTabs"
           @close-all="closeAllTabs"
         />

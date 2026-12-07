@@ -79,6 +79,7 @@ The **Files** sidebar on the left displays all available log files and upload op
 ### Working with File Tabs
 
 - Each configured file or local upload opens in a tab above the viewer. Click a tab to return to its loaded snapshot, filters, and search results without reading the file again.
+- Click **New tab** to open an empty tab with the recent-file history. Only one empty tab can be open; clicking **New tab** again switches to it. Selecting a file that is not already open replaces the empty tab, while selecting an open file switches to its existing tab.
 - Click the **x** on a tab to close it. Closing the selected tab activates the next tab, or the previous tab when the selected tab was last.
 - Click **Close others** to keep only the selected tab, or **Close all** to clear the workspace.
 - Only the selected configured file is stored in the browser URL. Refreshing the page therefore reopens that file as a single tab; other open tabs are intentionally not restored.
@@ -114,7 +115,7 @@ Successfully opened files are recorded in this browser's local storage, newest f
 
 Each entry stores the location's display name, the filename, and a reference containing the configured location ID and exact filename (including rolled or compressed filenames). Upload entries use the label **Uploaded files** and record the filename, size, and last-modified time instead: browsers do not expose a reusable local path, so an upload must be selected again. File contents are not stored in history.
 
-When no log is loaded, **Recent files** appears beneath **No log loaded**, showing the 10 most recent entries with their filenames and location names. Click **Show all** to expand the list, or **Show fewer** to collapse it. Select a configured file to open it and move it to the top of history. Selecting an upload opens the upload dialog so you can select the file again. If a configured file is no longer available, an error is shown and the history remains available to choose another file.
+When no log is loaded, including in an empty **New tab**, **Recent files** appears beneath **No log loaded**, showing the 10 most recent entries with their filenames and location names. Click **Show all** to expand the list, or **Show fewer** to collapse it. Select a configured file to open it and move it to the top of history; if that file is already open, its existing tab is selected instead. Selecting an upload opens the upload dialog so you can select the file again. If a configured file is no longer available, an error is shown and the history remains available to choose another file.
 
 History survives page reloads, is shared by users of this browser profile on the same site, and is not synchronized to the server. Clearing the site's browser data removes it. If storage is unavailable or the history is damaged, an error is shown without preventing the log from opening.
 

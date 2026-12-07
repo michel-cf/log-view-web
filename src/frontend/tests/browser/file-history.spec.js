@@ -64,6 +64,21 @@ test("selecting history opens the exact source, updates recency, and hides histo
   expect((await history(page)).map((entry) => entry.filename)).toEqual(["application.log", "other.log"]);
 });
 
+test("history in a new tab switches to an already open file", async ({ page }) => {
+  await seedHistory(page, [configuredEntry("other.log"), configuredEntry("application.log")]);
+  await page.goto("/");
+  await page.getByRole("region", { name: "Recent files" })
+    .getByRole("button", { name: "application.log Application logs", exact: true }).click();
+  await page.getByRole("button", { name: "New tab", exact: true }).click();
+
+  await page.getByRole("region", { name: "Recent files" })
+    .getByRole("button", { name: "application.log Application logs", exact: true }).click();
+
+  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(page.getByRole("tab", { name: "application.log", exact: true })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("tab", { name: "New tab", exact: true })).toHaveCount(1);
+});
+
 test("loading disables history entries and a failed open leaves the list available", async ({ page }) => {
   const entries = [configuredEntry("missing.log"), configuredEntry("application.log")];
   await seedHistory(page, entries);

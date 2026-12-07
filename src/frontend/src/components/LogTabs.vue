@@ -1,5 +1,5 @@
 <script setup>
-const emit = defineEmits(["select", "close", "close-others", "close-all"]);
+const emit = defineEmits(["select", "close", "open", "close-others", "close-all"]);
 
 function selectWithKeyboard(event, destination) {
   const tabs = [...event.currentTarget.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
@@ -59,6 +59,15 @@ defineProps({
       </div>
     </div>
     <div class="log-tabs__actions">
+      <button
+        type="button"
+        class="button--secondary"
+        :disabled="disabled || tabs.length === 0"
+        title="Open a new tab"
+        @click="$emit('open')"
+      >
+        New tab
+      </button>
       <button
         type="button"
         class="button--secondary"
