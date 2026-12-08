@@ -227,21 +227,21 @@ test("storage failures and malformed drafts are visible without breaking the edi
     localStorage.setItem(key, '{"operator":"OR","children":[null]}');
   });
   await page.reload();
-  await expect(page.getByRole("alert")).toContainText("Could not restore the filter draft");
+  await expect(page.getByRole("alert").filter({ hasText: "Could not restore the filter draft" })).toBeVisible();
   await expect(page.locator(".log-line")).toHaveCount(2);
   await page.getByRole("button", { name: "Add filter", exact: true }).click();
   await page.evaluate(() => {
     Storage.prototype.setItem = () => { throw new DOMException("Storage full", "QuotaExceededError"); };
   });
   await page.locator(".filter-editor").getByLabel("Value", { exact: true }).fill("keep");
-  await expect(page.getByRole("alert")).toContainText("Could not store the filter draft");
+  await expect(page.getByRole("alert").filter({ hasText: "Could not store the filter draft" })).toBeVisible();
   await page.getByRole("button", { name: "Apply", exact: true }).click();
   await expect(page.locator(".log-line__text")).toHaveText(["keep"]);
   await page.addInitScript(() => {
     Storage.prototype.getItem = () => { throw new DOMException("Storage denied", "SecurityError"); };
   });
   await page.reload();
-  await expect(page.getByRole("alert")).toContainText("Could not restore the filter draft");
+  await expect(page.getByRole("alert").filter({ hasText: "Could not restore the filter draft" })).toBeVisible();
   await expect(page.locator(".log-line")).toHaveCount(2);
 });
 

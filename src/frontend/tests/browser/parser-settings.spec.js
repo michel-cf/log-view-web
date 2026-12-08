@@ -19,8 +19,9 @@ async function upload(page, name, text = alternate) {
 
 async function openServerFile(page) {
   await page.goto("/");
-  await page.getByText("Application logs", { exact: true }).click();
-  await page.getByRole("button", { name: /alternative\.log/ }).click();
+  const locations = page.getByRole("complementary", { name: "Log file locations" });
+  await locations.getByText("Application logs", { exact: true }).click();
+  await locations.getByRole("button", { name: /alternative\.log/ }).click();
   await expect(page.locator(".viewer__header h2")).toHaveText(/alternative\.log$/);
 }
 
@@ -128,7 +129,8 @@ test("save failure preserves filtered view and selection; retry clears filters o
   await expect(page.locator(".log-line__number")).toHaveText(["1"]);
   await expect(page.locator(".log-level")).toHaveCount(0);
   await expect(page.locator(".filter-tree__item")).toHaveCount(1);
-  await expect(page.getByRole("button", { name: /alternative\.log/ })).toHaveAttribute("aria-current", "true");
+  await expect(page.getByRole("complementary", { name: "Log file locations" })
+    .getByRole("button", { name: /alternative\.log/ })).toHaveAttribute("aria-current", "true");
   await expect(saveButton(page)).toBeEnabled();
   await page.unroute("**/api/locations/application/log");
   await saveButton(page).click();
