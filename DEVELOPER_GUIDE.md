@@ -8,7 +8,7 @@ For end-user instructions on running, configuring, and using the web interface, 
 
 ## Development Prerequisites
 
-- **Python:** 3.12 or later
+- **Python:** 3.10 or later
 - **Node.js:** 22 or later (includes `npm`)
 - **Git**
 

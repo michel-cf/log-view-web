@@ -8,7 +8,7 @@ This document is optimized for AI coding agents and developers. It provides an i
 
 | Subsystem | Technology | Location | Entry Point / Build |
 | :--- | :--- | :--- | :--- |
-| **Backend API** | Python 3.12+, Flask, Werkzeug, PyYAML | `src/log_view_web/` | `python -m log_view_web` / `log_view_web.create_app` |
+| **Backend API** | Python 3.10+, Flask, Werkzeug, PyYAML | `src/log_view_web/` | `python -m log_view_web` / `log_view_web.create_app` |
 | **Frontend UI** | Vue 3 (Composition API), Vite | `src/frontend/` | `npm run build` (outputs to `src/log_view_web/static`) |
 | **Remote Agent** | Go 1.22+, gRPC, Protocol Buffers | `agent/` | `agent/cmd/log-view-agent/main.go` / `make build` |
 | **Protobuf Specs**| Protocol Buffers v3 | `src/proto/remote.proto` | Generates Python (`src/log_view_web/proto/`) & Go (`agent/proto/`) |
