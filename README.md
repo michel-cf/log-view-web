@@ -32,13 +32,13 @@
 
 ### For Running the Application
 
-- **Python:** 3.12 or later
+- **Python:** 3.10 or later
 
 *(Node.js is **not** required to run Log View Web, as compiled frontend assets are bundled with the backend).*
 
 ### For Development & Building from Source
 
-- **Python:** 3.12 or later
+- **Python:** 3.10 or later
 - **Node.js:** 22 or later (with `npm`)
 
 *(See the [Developer Guide](DEVELOPER_GUIDE.md) for full development environment setup).*
@@ -49,31 +49,50 @@
 
 ### 1. Install the Application
 
-Create a virtual environment and install the package:
+
+Create a virtual environment and install the latest release wheel from [GitHub Releases](https://github.com) (replace `0.1.1` with the desired version):
 
 On **Linux / macOS (bash)**:
 
 ```bash
 python3 -m venv .venv
-./.venv/bin/pip install -e .
+./.venv/bin/pip install https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl
 ```
 
 To enable optional enterprise authentication providers or message queues, install the corresponding extras:
-- **LDAP / Active Directory:** `./.venv/bin/pip install -e ".[ldap]"`
-- **Microsoft Entra ID (OIDC):** `./.venv/bin/pip install -e ".[oidc]"`
-- **All Enterprise Providers:** `./.venv/bin/pip install -e ".[ldap,oidc]"`
+- **LDAP / Active Directory:**
+  ```bash
+  ./.venv/bin/pip install "log-view-web[ldap] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
+- **Microsoft Entra ID (OIDC):**
+  ```bash
+  ./.venv/bin/pip install "log-view-web[oidc] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
+- **All Enterprise Providers:**
+  ```bash
+  ./.venv/bin/pip install "log-view-web[ldap,oidc] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
 
 On **Windows (PowerShell)**:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m pip install https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl
 ```
 
 Enterprise extras on Windows:
-- **LDAP / Active Directory:** `.\.venv\Scripts\python.exe -m pip install -e ".[ldap]"`
-- **Microsoft Entra ID (OIDC):** `.\.venv\Scripts\python.exe -m pip install -e ".[oidc]"`
-- **All Enterprise Providers:** `.\.venv\Scripts\python.exe -m pip install -e ".[ldap,oidc]"`
+- **LDAP / Active Directory:**
+  ```powershell
+  .\.venv\Scripts\python.exe -m pip install "log-view-web[ldap] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
+- **Microsoft Entra ID (OIDC):**
+  ```powershell
+  .\.venv\Scripts\python.exe -m pip install "log-view-web[oidc] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
+- **All Enterprise Providers:**
+  ```powershell
+  .\.venv\Scripts\python.exe -m pip install "log-view-web[ldap,oidc] @ https://github.com/michel-cf/log-view-web/releases/download/v0.1.1-ALPHA/log_view_web-0.1.1-py3-none-any.whl"
+  ```
 
 ### 2. Configure Authentication
 
