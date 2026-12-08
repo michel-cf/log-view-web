@@ -111,6 +111,9 @@ Click **Exit full screen** or press **Escape** to return to the normal workspace
 3. Click **Load log**.
 4. The file will be loaded into the viewer as a static snapshot.
 
+The upload dialog fits narrow screens, with controls wrapping as needed. Click
+**Close** or press **Escape** to dismiss it when no upload is in progress.
+
 ### Rolled and Compressed Files
 
 - **Rolled Snapshots:** Logs with configured rollover rules display an expandable **Rolled files (N)** list directly beneath the active log. Click any rolled file to view that historical snapshot.

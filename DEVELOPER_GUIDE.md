@@ -41,7 +41,7 @@ python -m venv .venv
 
 ### 2. Frontend Setup & Build
 
-The frontend is built using Vue 3 and Vite. The compiled production assets are placed in `src/log_view_web/static` and served directly by Flask.
+The frontend is built using Vue 3 and Vite.  The compiled production assets are output to `src/frontend/dist` and served directly by Flask during local development (and bundled into `log_view_web/frontend_dist` when building release wheels).
 
 On **Linux / macOS (bash)**:
 
@@ -175,6 +175,10 @@ Browser integration tests use Playwright in Chromium to exercise the UI against 
    ```
 
 The browser test suite automatically spins up and tears down an isolated Flask server instance using dedicated test fixtures and temporary SQLite databases.
+
+Both the Flask server and archive fixtures use the repository's `.venv` Python
+(`Scripts/python.exe` on Windows, `bin/python` on Linux/macOS). Set `PYTHON_BIN`
+to override the executable; CI uses `PYTHON_BIN=python` with its installed backend.
 
 ---
 
