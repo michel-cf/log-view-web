@@ -18,7 +18,7 @@ export default defineConfig({
     browserName: "chromium",
   },
   webServer: {
-    command: `"${pythonBin}" -m log_view_web --port 5057"`,
+    command: `"${pythonBin}" -m log_view_web --port 5057`,
     url: "http://127.0.0.1:5057",
     reuseExistingServer: false,
     env: {
