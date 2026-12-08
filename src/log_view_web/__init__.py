@@ -14,7 +14,11 @@ def create_app(
     from .routes import api
     from .settings import SettingsStore
 
-    frontend_dist = Path(__file__).parents[1] / "frontend" / "dist"
+    pkg_dir = Path(__file__).resolve().parent
+    bundled_dist = pkg_dir / "frontend_dist"
+    dev_dist = pkg_dir.parent / "frontend" / "dist"
+
+    frontend_dist = bundled_dist if bundled_dist.is_dir() else dev_dist
     app = Flask(
         __name__,
         static_folder=str(frontend_dist / "assets"),

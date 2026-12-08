@@ -37,6 +37,9 @@ dev = [
 where = ["src"]
 include = ["log_view_web*"]
 
+[tool.setuptools.package-data]
+log_view_web = ["frontend_dist/**/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "-q"

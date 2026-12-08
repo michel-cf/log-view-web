@@ -21,8 +21,12 @@ node_modules/
 src/frontend/test-results/
 src/frontend/playwright-report/
 src/frontend/blob-report/
+src/log_view_web/frontend_dist/
 coverage/
 *.tsbuildinfo
+
+# Go agent binaries
+bin/
 
 # Local configuration, credentials, and runtime data
 /log-view-web.yaml
