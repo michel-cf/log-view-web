@@ -264,12 +264,14 @@ test("uploads stay out of the workspace and open beside refresh with keyboard di
   await expect(dialog).toHaveCount(0);
   await expect(upload).toBeFocused();
 
-  await page.setViewportSize({ width: 390, height: 844 });
-  await upload.click();
-  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-  await dialog.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(dialog).toHaveCount(0);
-  await expect(upload).toBeFocused();
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await upload.click();
+    expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await dialog.getByRole("button", { name: "Close", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(upload).toBeFocused();
+  }
 });
 
 test("upload popup shows failures, prevents duplicate loads, and closes after a successful retry", async ({ page }) => {

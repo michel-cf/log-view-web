@@ -471,6 +471,7 @@ h1 {
 
 .file-controls {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
   margin-top: 1rem;
 }

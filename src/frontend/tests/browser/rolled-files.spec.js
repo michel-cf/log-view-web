@@ -1,8 +1,9 @@
 import { expect, test } from "./fixtures.js";
 import { execFileSync } from "node:child_process";
-import { writeFile, unlink } from "node:fs/promises";
+import { writeFile, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { gzipSync } from "node:zlib";
+import { pythonBin } from "../python.js";
 
 const logs = resolve("..", "..", "tests", "fixtures", "logs");
 const base = "rolled-demo.log";
@@ -16,7 +17,7 @@ const names = [base, gzipName, tarName, plainName, dateName, orphan];
 let archive;
 
 test.beforeAll(async () => {
-  archive = execFileSync(resolve("..", "..", ".venv", "Scripts", "python.exe"), ["-c", `
+  archive = execFileSync(pythonBin, ["-c", `
 import io, sys, tarfile
 data = b"tar archive content"
 buffer = io.BytesIO()
@@ -37,7 +38,7 @@ sys.stdout.buffer.write(buffer.getvalue())
 });
 
 test.afterAll(async () => {
-  await Promise.all(names.map((name) => unlink(resolve(logs, name))));
+  await Promise.all(names.map((name) => rm(resolve(logs, name), { force: true })));
 });
 
 test.beforeEach(async ({ page }) => {
