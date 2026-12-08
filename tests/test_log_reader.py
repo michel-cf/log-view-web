@@ -1,6 +1,47 @@
 from io import BytesIO
+from tempfile import SpooledTemporaryFile
+
+import pytest
 
 from log_view_web.log_reader import read_log
+
+
+def test_reads_stream_without_io_capability_methods():
+    source = BytesIO("\ufeffcaf\u00e9\r\nsecond\rthird\n".encode("utf-8"))
+
+    class ReadOnlyStream:
+        def read(self, size):
+            assert size > 0
+            return source.read(min(size, 2))
+
+    view = read_log(ReadOnlyStream(), "upload.log", line_limit=2)
+
+    assert [line.text for line in view.lines] == ["caf\u00e9", "second"]
+    assert [line.number for line in view.lines] == [1, 2]
+    assert view.total_lines == 3
+    assert view.truncated is True
+    assert not source.closed
+
+
+@pytest.mark.parametrize("rolled", [False, True])
+@pytest.mark.parametrize("content", [b"\xef\xbb\xbffirst\r\nsecond\n", b"\xff"])
+def test_spooled_upload_preserves_stream_ownership(rolled, content):
+    with SpooledTemporaryFile(mode="w+b") as stream:
+        stream.write(content)
+        if rolled:
+            stream.rollover()
+        stream.seek(0)
+
+        if content == b"\xff":
+            with pytest.raises(UnicodeDecodeError):
+                read_log(stream, "upload.log")
+        else:
+            view = read_log(stream, "upload.log")
+            assert [line.text for line in view.lines] == ["first", "second"]
+
+        assert not stream.closed
+        stream.seek(0)
+        assert stream.read() == content
 
 
 def test_reads_utf8_bom_and_preserves_line_numbers():

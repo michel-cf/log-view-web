@@ -21,14 +21,26 @@ class ArchiveError(ValueError):
     pass
 
 
-class _LimitedReader(RawIOBase):
+class _StreamReader(RawIOBase):
+    """Adapt read-only streams without closing the caller-owned source."""
+
     def __init__(self, stream: BinaryIO):
         super().__init__()
         self.stream = stream
-        self.remaining = MAX_DECOMPRESSED_BYTES
 
     def readable(self) -> bool:
         return True
+
+    def readinto(self, buffer) -> int:
+        chunk = self.stream.read(len(buffer))
+        buffer[:len(chunk)] = chunk
+        return len(chunk)
+
+
+class _LimitedReader(_StreamReader):
+    def __init__(self, stream: BinaryIO):
+        super().__init__(stream)
+        self.remaining = MAX_DECOMPRESSED_BYTES
 
     def readinto(self, buffer) -> int:
         chunk = self.stream.read(min(len(buffer), self.remaining + 1))
@@ -263,8 +275,9 @@ def read_log(
     buffered_lines: list[LogLine] = []
     total_lines = 0
 
-    text_stream = TextIOWrapper(stream, encoding="utf-8-sig", newline=None)
-    try:
+    with TextIOWrapper(
+        BufferedReader(_StreamReader(stream)), encoding="utf-8-sig", newline=None,
+    ) as text_stream:
         for total_lines, text in enumerate(text_stream, start=1):
             if total_lines <= line_limit:
                 line_text = text.rstrip("\r\n")
@@ -275,9 +288,6 @@ def read_log(
                         parsed=parse_log_line(line_text, parser),
                     )
                 )
-    finally:
-        text_stream.detach()
-
     return LogView(
         filename=filename,
         lines=tuple(buffered_lines),
