@@ -243,7 +243,7 @@ Settings are persisted in SQLite and automatically restored whenever that file (
    - `(?P<class_name>...)`
    - `(?P<database>...)`
    - `(?P<transaction_id>...)`
-5. Specify a **Timestamp format** using `strptime` directives (e.g. `%Y/%m/%d %H:%M:%S,%f %Z`).
+5. Specify a **Timestamp format** using `strptime` directives (e.g. `%Y/%m/%d %H:%M:%S,%f %Z`). Built-in parsers use `%Y-%m-%dT%H:%M:%S,%f`.
 6. Click **Save parser**.
 
 ### Live Parser Preview & Testing
@@ -251,6 +251,8 @@ Settings are persisted in SQLite and automatically restored whenever that file (
 Inside the parser configuration modal:
 - The **Live parser test** automatically parses the first 10 lines of the currently loaded log file.
 - You can paste custom log samples into the text area to immediately verify regex extraction and timestamp parsing with real-time feedback.
+- If the regular expression matches but the captured timestamp cannot be parsed, the preview identifies the timestamp as invalid and shows the incompatible **Timestamp format** instead of reporting a generic no-match result.
+- For timestamps using `-` or `/` date separators, a `T` or space before the time, and optional milliseconds, the preview suggests the corresponding `strptime` format. Click **Use suggested format** to copy it into the field.
 
 ---
 

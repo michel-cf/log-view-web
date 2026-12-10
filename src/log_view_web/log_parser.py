@@ -6,6 +6,7 @@ import regex as re
 
 
 DEFAULT_FORMAT = "default"
+DEFAULT_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S,%f"
 
 _LINE_START = (
     r"^(?P<date_time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2},\d{3}) "
@@ -29,6 +30,10 @@ WITH_TRANSACTION_ID_PATTERN = re.compile(
     r"|(?P<transaction_id>\S*)\s+(?P<class_name>\S+)"
     r")\s+- ?(?P<message>.*)$"
 )
+SIMPLE_TIMESTAMP_PATTERN = re.compile(
+    r"^\d{4}(?P<date_separator>[-/])\d{2}(?P=date_separator)\d{2}"
+    r"(?P<date_time_separator>[T ])\d{2}:\d{2}:\d{2}(?P<milliseconds>,\d{3})?$"
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -48,9 +53,16 @@ class ParserFormat:
 
 
 PARSER_FORMATS = (
-    ParserFormat(DEFAULT_FORMAT, "Default (with database)", LOG_LINE_PATTERN),
-    ParserFormat("without_database", "Without database", WITHOUT_DATABASE_PATTERN),
-    ParserFormat("with_transaction_id", "With transaction ID", WITH_TRANSACTION_ID_PATTERN),
+    ParserFormat(
+        DEFAULT_FORMAT, "Default (with database)", LOG_LINE_PATTERN, DEFAULT_TIMESTAMP_FORMAT,
+    ),
+    ParserFormat(
+        "without_database", "Without database", WITHOUT_DATABASE_PATTERN, DEFAULT_TIMESTAMP_FORMAT,
+    ),
+    ParserFormat(
+        "with_transaction_id", "With transaction ID",
+        WITH_TRANSACTION_ID_PATTERN, DEFAULT_TIMESTAMP_FORMAT,
+    ),
 )
 
 
@@ -122,43 +134,73 @@ class ParsedLogLine:
 def parse_log_line(
     text: str, parser_format: str | ParserFormat = DEFAULT_FORMAT,
 ) -> ParsedLogLine | None:
+    parsed, _, _ = parse_log_line_with_diagnostic(text, parser_format)
+    return parsed
+
+
+def parse_log_line_with_diagnostic(
+    text: str, parser_format: str | ParserFormat = DEFAULT_FORMAT,
+) -> tuple[ParsedLogLine | None, str | None, str | None]:
     parser = resolve_parser(parser_format)
     try:
         match = parser.pattern.fullmatch(text, timeout=0.05)
     except TimeoutError as error:
         raise ValueError("Parser matching exceeded the 50 ms per-line limit. Simplify the pattern.") from error
     if match is None:
-        return None
+        return None, None, None
     fields = match.groupdict()
     if fields.get("message") is None:
-        return None
+        return None, None, None
     date_time = fields.get("date_time") or ""
+    suggested_timestamp_format = suggest_timestamp_format(date_time)
     if parser.timestamp_format and date_time:
         try:
             timestamp = datetime.strptime(date_time, parser.timestamp_format)
         except ValueError:
-            return None
+            return (
+                None,
+                f'The line regular expression matched, but timestamp "{date_time}" '
+                f'does not match Timestamp format "{parser.timestamp_format}".',
+                suggested_timestamp_format,
+            )
         date_time = (
             f"{timestamp.year:04d}-{timestamp.month:02d}-{timestamp.day:02d}"
             f"T{timestamp.hour:02d}:{timestamp.minute:02d}:{timestamp.second:02d},"
             f"{timestamp.microsecond // 1000:03d}"
         )
-    return ParsedLogLine(
-        date_time=date_time,
-        thread=fields.get("thread") or "",
-        level=fields.get("level") or "",
-        class_name=(
-            fields.get("class_name")
-            or fields.get("attached_class_name")
-            or fields.get("blank_attached_class_name")
-            or ""
+    return (
+        ParsedLogLine(
+            date_time=date_time,
+            thread=fields.get("thread") or "",
+            level=fields.get("level") or "",
+            class_name=(
+                fields.get("class_name")
+                or fields.get("attached_class_name")
+                or fields.get("blank_attached_class_name")
+                or ""
+            ),
+            database=fields.get("database"),
+            message=fields["message"],
+            transaction_id=(
+                fields["attached_transaction_id"]
+                if fields.get("attached_transaction_id") is not None
+                else "" if fields.get("blank_attached_class_name") is not None
+                else fields.get("transaction_id")
+            ),
         ),
-        database=fields.get("database"),
-        message=fields["message"],
-        transaction_id=(
-            fields["attached_transaction_id"]
-            if fields.get("attached_transaction_id") is not None
-            else "" if fields.get("blank_attached_class_name") is not None
-            else fields.get("transaction_id")
-        ),
+        None,
+        suggested_timestamp_format if not parser.timestamp_format else None,
+    )
+
+
+def suggest_timestamp_format(value: str) -> str | None:
+    match = SIMPLE_TIMESTAMP_PATTERN.fullmatch(value)
+    if match is None:
+        return None
+    date_separator = match.group("date_separator")
+    date_time_separator = match.group("date_time_separator")
+    milliseconds = ",%f" if match.group("milliseconds") else ""
+    return (
+        f"%Y{date_separator}%m{date_separator}%d"
+        f"{date_time_separator}%H:%M:%S{milliseconds}"
     )
