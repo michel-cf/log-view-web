@@ -86,7 +86,11 @@ test("global popup clones, previews first ten lines, accepts custom text and app
   await openConfiguration(page);
   await page.getByLabel("Saved parser").selectOption("without_database");
   await expect(page.getByLabel("Parser name")).toHaveValue("Without database");
-  await expect(page.getByLabel("Timestamp format", { exact: true })).toHaveValue("");
+  await expect(page.getByLabel("Timestamp format", { exact: true }))
+    .toHaveValue("%Y-%m-%dT%H:%M:%S,%f");
+  await page.getByLabel("Saved parser").selectOption("with_transaction_id");
+  await expect(page.getByLabel("Timestamp format", { exact: true }))
+    .toHaveValue("%Y-%m-%dT%H:%M:%S,%f");
 });
 
 test("new parser works without a file, validates immediately and renders test content as text", async ({ page }) => {
@@ -112,6 +116,25 @@ test("new parser works without a file, validates immediately and renders test co
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Configuration", exact: true })).toBeFocused();
+});
+
+test("preview distinguishes a timestamp format failure from a regex failure", async ({ page }) => {
+  await openConfiguration(page);
+  await page.getByRole("button", { name: "New parser", exact: true }).click();
+  await page.getByLabel("Line regular expression").fill(
+    String.raw`(?P<date_time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) (?P<message>.*)`,
+  );
+  await page.getByLabel("Test text", { exact: true }).fill("2024-08-06 13:52:12,048 hello");
+  const result = page.locator(".parser-preview__line");
+  await expect(result).toContainText("Line 1: Matched, invalid timestamp format");
+  await expect(result).toContainText("Suggested Timestamp format: %Y-%m-%d %H:%M:%S,%f");
+  await page.getByLabel("Timestamp format", { exact: true }).fill("%Y-%m-%dT%H:%M:%S,%f");
+  await expect(result).toContainText("Regex matched, timestamp invalid");
+  await expect(result).toContainText("does not match Timestamp format");
+  await result.getByRole("button", { name: "Use suggested format" }).click();
+  await expect(page.getByLabel("Timestamp format", { exact: true }))
+    .toHaveValue("%Y-%m-%d %H:%M:%S,%f");
+  await expect(result).toContainText("Line 1: Matched");
 });
 
 test("sample preserves blank physical lines and ignores active filters", async ({ page }) => {
