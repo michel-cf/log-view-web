@@ -89,6 +89,14 @@ class SettingsStore:
                     )
                 """)
                 connection.executemany("""
+                    UPDATE parser_formats
+                    SET timestamp_format = ?
+                    WHERE id = ? AND name = ? AND pattern = ? AND timestamp_format = ''
+                """, [
+                    (item.timestamp_format, item.id, item.name, item.pattern.pattern)
+                    for item in PARSER_FORMATS
+                ])
+                connection.executemany("""
                     INSERT INTO parser_formats (id, name, pattern, timestamp_format)
                     VALUES (?, ?, ?, ?) ON CONFLICT (id) DO NOTHING
                 """, [

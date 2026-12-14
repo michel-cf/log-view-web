@@ -156,6 +156,23 @@ textarea {
   overflow-wrap: anywhere;
 }
 
+.parser-preview__diagnostic {
+  margin-bottom: 0;
+  color: #8a1c1c;
+}
+
+.parser-preview__suggestion {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0;
+}
+
+.parser-preview__suggestion button {
+  padding: 0.4rem 0.65rem;
+}
+
 button {
   padding: 0.65rem 1rem;
   border: 0;

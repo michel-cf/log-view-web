@@ -210,9 +210,9 @@ onBeforeUnmount(() => {
           <input id="timestamp-format" v-model="timestampFormat" maxlength="200" spellcheck="false"
             placeholder="%Y/%m/%d %H:%M:%S,%f CEST" />
           <p class="filter-help">
-            Leave empty for the existing YYYY-MM-DDTHH:MM:SS,mmm timestamp. Otherwise use
-            strptime directives: %Y year, %m month, %d day, %H hour, %M minute, %S second,
-            %f fraction, %z numeric offset. For <code>2026/05/27 13:12:04,014 CEST</code>, use
+            Use strptime directives: %Y year, %m month, %d day, %H hour, %M minute, %S second,
+            %f fraction, %z numeric offset. The built-in format is
+            <code>%Y-%m-%dT%H:%M:%S,%f</code>. For <code>2026/05/27 13:12:04,014 CEST</code>, use
             <code>%Y/%m/%d %H:%M:%S,%f CEST</code> and capture the full timestamp in
             <code>date_time</code>. For variable zone names, match them outside that capture.
             Dates normalize to milliseconds for filtering; wall-clock time is preserved, not converted.
@@ -240,9 +240,31 @@ onBeforeUnmount(() => {
         <p v-else role="status">{{ matched }} of {{ previewLines.length }} test lines matched</p>
         <div class="parser-preview__results">
           <div v-for="line in previewLines" :key="line.number" class="parser-preview__line">
-            <strong>Line {{ line.number }}: {{ line.parsed ? "Matched" : "No match" }}</strong>
+            <strong>
+              Line {{ line.number }}:
+              {{
+                line.parsed && line.suggested_timestamp_format
+                  ? "Matched, invalid timestamp format"
+                  : line.parsed
+                    ? "Matched"
+                    : line.diagnostic
+                      ? "Regex matched, timestamp invalid"
+                      : "No match"
+              }}
+            </strong>
             <pre v-if="line.parsed">{{ JSON.stringify(line.parsed, null, 2) }}</pre>
+            <p v-else-if="line.diagnostic" class="parser-preview__diagnostic">{{ line.diagnostic }}</p>
             <pre v-else>{{ line.text }}</pre>
+            <p v-if="line.suggested_timestamp_format" class="parser-preview__suggestion">
+              Suggested Timestamp format: <code>{{ line.suggested_timestamp_format }}</code>
+              <button
+                type="button"
+                :disabled="busy || loading"
+                @click="timestampFormat = line.suggested_timestamp_format"
+              >
+                Use suggested format
+              </button>
+            </p>
           </div>
         </div>
       </section>

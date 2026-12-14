@@ -8,7 +8,12 @@ import pytest
 import yaml
 
 from log_view_web import create_app, routes
-from log_view_web.log_parser import PARSER_FORMATS, parser_definition, parse_log_line
+from log_view_web.log_parser import (
+    PARSER_FORMATS,
+    parser_definition,
+    parse_log_line,
+    suggest_timestamp_format,
+)
 from log_view_web.settings import FileIdentity, SettingsStore
 
 
@@ -58,6 +63,28 @@ def test_migration_seeds_three_definitions_without_changing_old_file_preferences
         assert db.execute("SELECT count(*) FROM parser_formats").fetchone()[0] == 3
 
 
+def test_migration_fills_timestamp_format_only_for_untouched_built_in_parsers(tmp_path):
+    path = tmp_path / "legacy.sqlite3"
+    default, without_database, _ = PARSER_FORMATS
+    with closing(sqlite3.connect(path)) as db, db:
+        db.execute("""
+            CREATE TABLE parser_formats (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+                pattern TEXT NOT NULL,
+                timestamp_format TEXT NOT NULL
+            )
+        """)
+        db.executemany("INSERT INTO parser_formats VALUES (?, ?, ?, '')", [
+            (default.id, default.name, default.pattern.pattern),
+            (without_database.id, without_database.name, without_database.pattern.pattern + " "),
+        ])
+    store = SettingsStore(path)
+    store.initialize()
+    assert store.get_parser(default.id).timestamp_format == "%Y-%m-%dT%H:%M:%S,%f"
+    assert store.get_parser(without_database.id).timestamp_format == ""
+
+
 def test_create_clone_edit_and_restart_preserve_original_and_stable_id(app):
     client = app.test_client()
     original = client.get("/api/parser-formats/without_database").json
@@ -98,8 +125,8 @@ def test_preview_is_normalized_and_does_not_save_or_change_current_view(app):
             "date_time": "2026-05-27T13:12:04,014",
             "thread": "worker", "level": "INFO", "class_name": "example.Logger",
             "message": "hello", "database": None, "transaction_id": None,
-        }},
-        {"number": 2, "text": "stack trace", "parsed": None},
+        }, "diagnostic": None},
+        {"number": 2, "text": "stack trace", "parsed": None, "diagnostic": None},
     ]
     assert routes._current_view is previous
     assert len(client.get("/api/parser-formats").json["formats"]) == 3
@@ -215,6 +242,56 @@ def test_optional_fields_alternatives_and_invalid_dates():
     assert parsed.thread == ""
     assert parsed.class_name == ""
     assert parse_log_line("31-Feb-2026 13:12:04.014 +0200 | INFO | message", parser) is None
+
+
+@pytest.mark.parametrize(("timestamp", "expected"), [
+    ("2024-08-06T13:52:12,048", "%Y-%m-%dT%H:%M:%S,%f"),
+    ("2024-08-06 13:52:12,048", "%Y-%m-%d %H:%M:%S,%f"),
+    ("2024/08/06T13:52:12,048", "%Y/%m/%dT%H:%M:%S,%f"),
+    ("2024/08/06 13:52:12,048", "%Y/%m/%d %H:%M:%S,%f"),
+    ("2024-08-06T13:52:12", "%Y-%m-%dT%H:%M:%S"),
+    ("2024-08-06 13:52:12", "%Y-%m-%d %H:%M:%S"),
+    ("2024/08/06T13:52:12", "%Y/%m/%dT%H:%M:%S"),
+    ("2024/08/06 13:52:12", "%Y/%m/%d %H:%M:%S"),
+    ("06-08-2024 13:52:12,048", None),
+    ("2024.08.06 13:52:12,048", None),
+])
+def test_suggest_timestamp_format_handles_supported_small_variations(timestamp, expected):
+    assert suggest_timestamp_format(timestamp) == expected
+
+
+def test_preview_distinguishes_timestamp_failure_from_regex_failure(app):
+    line = (
+        "2024-08-06 13:52:12,048 [Catalina-utility-2] INFO  "
+        "com.carfey.jdk.run.BaseRunner v4.5.1 - Going to run VersionUpdater"
+    )
+    definition = {
+        "name": "Versioned Java log",
+        "pattern": (
+            r"(?P<date_time>\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2},\d{3}) "
+            r"\[(?P<thread>[^\]]+)\]\s+(?P<level>[A-Z]+)\s+"
+            r"(?P<class_name>\S+)\s+v\d+\.\d+\.\d+\s+-\s+(?P<message>.*)"
+        ),
+        "timestamp_format": "%Y-%m-%dT%H:%M:%S,%f",
+    }
+    response = app.test_client().post("/api/parser-formats/preview", json={
+        "parser": definition,
+        "text": f"{line}\nplain text",
+    })
+    assert response.status_code == 200
+    assert response.json["lines"] == [
+        {
+            "number": 1,
+            "text": line,
+            "parsed": None,
+            "diagnostic": (
+                'The line regular expression matched, but timestamp "2024-08-06 13:52:12,048" '
+                'does not match Timestamp format "%Y-%m-%dT%H:%M:%S,%f".'
+            ),
+            "suggested_timestamp_format": "%Y-%m-%d %H:%M:%S,%f",
+        },
+        {"number": 2, "text": "plain text", "parsed": None, "diagnostic": None},
+    ]
 
 
 def test_expensive_regex_fails_explicitly_without_changing_view(app):

@@ -17,7 +17,7 @@ from .auth import (
 from .config import ConfigurationError, LogLocation
 from .file_sources import FileUnavailableError, is_live_file, list_files, log_family, resolve_file, valid_filename
 from .log_reader import LogView, read_log_file, read_log_path, read_remote_log, validate_line_buffer_size
-from .log_parser import parser_definition, parse_log_line
+from .log_parser import parser_definition, parse_log_line_with_diagnostic
 from .remote_client import (
     RemoteAuthenticationError,
     RemoteConnectionError,
@@ -349,8 +349,16 @@ def preview_parser_format():
         parser = parser_definition(payload["parser"], "preview")
         results = []
         for number, line in enumerate(lines, start=1):
-            parsed = parse_log_line(line, parser)
-            results.append({"number": number, "text": line, "parsed": parsed.to_dict() if parsed else None})
+            parsed, diagnostic, suggested_timestamp_format = parse_log_line_with_diagnostic(line, parser)
+            result = {
+                "number": number,
+                "text": line,
+                "parsed": parsed.to_dict() if parsed else None,
+                "diagnostic": diagnostic,
+            }
+            if suggested_timestamp_format:
+                result["suggested_timestamp_format"] = suggested_timestamp_format
+            results.append(result)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
     return jsonify({"lines": results})
