@@ -6,7 +6,7 @@ import pytest
 import yaml
 
 from log_view_web import create_app, routes
-from log_view_web.config import RolledFileRule
+from log_view_web.config import LogLocation, RolledFileRule
 from log_view_web.file_sources import list_files, log_family
 
 
@@ -71,6 +71,54 @@ def test_groups_rolls_once_with_natural_order_and_missing_parents(rolled):
     (logs / "app.log.2.gz").unlink()
     files = app.test_client().get("/api/locations").json["locations"][0]["files"]
     assert len(files[0]["rolled_files"]) == 3
+
+
+def test_tomcat_cross_extension_and_dated_only_families(tmp_path):
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    for name in (
+        "catalina.out",
+        "catalina.2026-12-07.log",
+        "localhost.2026-12-07.log",
+        "localhost_access_log.2026-12-07.txt",
+        "localhost_access_log.2026-12-08.txt",
+    ):
+        (logs / name).write_bytes(b"data")
+    location = LogLocation(
+        id="tomcat",
+        name="Tomcat",
+        base_path=logs,
+        selectors=(
+            re.compile(r"catalina\.out"),
+            re.compile(r"localhost\.log"),
+            re.compile(r"localhost_access_log\.txt"),
+        ),
+        rolled_files=(
+            RolledFileRule(re.compile(r"catalina\.\d{4}-\d{2}-\d{2}\.log"), "catalina.out"),
+            RolledFileRule(re.compile(r"localhost\.\d{4}-\d{2}-\d{2}\.log"), "localhost.log"),
+            RolledFileRule(
+                re.compile(r"localhost_access_log\.\d{4}-\d{2}-\d{2}\.txt"),
+                "localhost_access_log.txt",
+            ),
+        ),
+    )
+
+    files = list_files(location)
+
+    assert [file.name for file in files] == [
+        "catalina.out",
+        "localhost.log",
+        "localhost_access_log.txt",
+    ]
+    assert files[0].size == 4
+    assert [file.name for file in files[0].rolled_files] == ["catalina.2026-12-07.log"]
+    assert files[1].size is None
+    assert [file.name for file in files[1].rolled_files] == ["localhost.2026-12-07.log"]
+    assert files[2].size is None
+    assert [file.name for file in files[2].rolled_files] == [
+        "localhost_access_log.2026-12-07.txt",
+        "localhost_access_log.2026-12-08.txt",
+    ]
 
 
 def test_unselected_parent_does_not_allow_rolls(rolled):

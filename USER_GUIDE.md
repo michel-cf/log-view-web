@@ -119,6 +119,34 @@ The upload dialog fits narrow screens, with controls wrapping as needed. Click
 - **Rolled Snapshots:** Logs with configured rollover rules display an expandable **Rolled files (N)** list directly beneath the active log. Click any rolled file to view that historical snapshot.
 - **Compressed Archives:** The viewer natively decompresses and streams `.gz`, `.tar.gz`, and `.tgz` files (up to 256 MiB decompressed). No manual extraction is needed.
 
+Rollover rules may map files to a parent with a different extension, and the
+parent does not need to exist. This is useful for Tomcat, where `catalina.out`
+is the active file while Catalina history uses `.log`, and access logs may
+only have dated filenames:
+
+```yaml
+locations:
+  - id: tomcat
+    name: Tomcat
+    base_path: '/opt/tomcat/logs'
+    selectors:
+      - 'catalina\.out'
+      - 'localhost\.log'
+      - 'localhost_access_log\.txt'
+    rolled_files:
+      - pattern: 'catalina\.\d{4}-\d{2}-\d{2}\.log'
+        log_file: 'catalina.out'
+      - pattern: 'localhost\.\d{4}-\d{2}-\d{2}\.log'
+        log_file: 'localhost.log'
+      - pattern: 'localhost_access_log\.\d{4}-\d{2}-\d{2}\.txt'
+        log_file: 'localhost_access_log.txt'
+```
+
+The two `localhost` parent entries are synthetic when those undated files are
+absent. They appear as disabled **Not present** rows whose dated files remain
+available in the expandable rolled-file list. Rolled files are snapshots, so
+dated-only families are not live-tailed.
+
 ### Local File History
 
 Successfully opened files are recorded in this browser's local storage, newest first. Opening a file again moves its entry to the top; only the 50 most recent files are retained. Failed loads do not change history.
