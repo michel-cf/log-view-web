@@ -137,7 +137,7 @@ def test_server_format_persists_across_app_restart_and_resets(configured):
     response = load(client, parser_format="without_database")
     assert response.status_code == 200
     assert response.json["parser_format"] == "without_database"
-    assert response.json["lines"][0]["parsed"]["database"] is None
+    assert "database" not in response.json["lines"][0]["parsed"]
     restarted = create_app(config).test_client()
     assert load(restarted).json == response.json
     assert load(restarted, parser_format="default").json == initial.json
@@ -181,7 +181,7 @@ def test_upload_format_persists_and_does_not_change_server_file(configured):
     assert upload(client).json["parser_format"] == "default"
     response = upload(client, parser_format="without_database")
     assert response.status_code == 200
-    assert response.json["lines"][0]["parsed"]["database"] is None
+    assert "database" not in response.json["lines"][0]["parsed"]
     restarted = create_app(config).test_client()
     assert upload(restarted).json["parser_format"] == "without_database"
     assert upload(restarted, name="other.log").json["parser_format"] == "default"

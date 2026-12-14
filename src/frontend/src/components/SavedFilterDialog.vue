@@ -10,6 +10,7 @@ const props = defineProps({
   expression: { type: Object, required: true },
   source: { type: Object, default: null },
   manage: { type: Boolean, default: false },
+  parserFields: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["close", "saved", "deleted"]);
 const dialog = ref(null);
@@ -123,7 +124,7 @@ onMounted(() => dialog.value.showModal());
           Family scope uses configured rolled-file rules and is unavailable for uploads.
         </p>
         <SearchFilters v-if="manage" v-model="tree" :disabled="false" :searching="false"
-          editor-only @clear="tree = newGroup()" />
+          :parser-fields="parserFields" editor-only @clear="tree = newGroup()" />
         <div class="filter-actions">
           <button v-if="editing" type="button" :disabled="!canSave" @click="save(false)">Update saved filter</button>
           <button v-if="!manage" type="button" :disabled="!canSave" @click="save(true)">Save as new filter</button>

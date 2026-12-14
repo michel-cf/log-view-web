@@ -12,7 +12,7 @@ import SearchFilters from "@/components/SearchFilters.vue";
 import ConfigurationDialog from "@/components/ConfigurationDialog.vue";
 import SavedFilterDialog from "@/components/SavedFilterDialog.vue";
 import { appliesTo, copyTree, filterApi, scopeLabels } from "@/savedFilters.js";
-import { fields, newGroup, validationError } from "@/search.js";
+import { newGroup, operatorsFor, validationError } from "@/search.js";
 import { createSearchRunner, SearchCancelledError } from "@/searchRunner.js";
 import { createLiveTail, mergeTail } from "@/liveTail.js";
 import { readFileHistory, recordFileHistory } from "@/fileHistory.js";
@@ -330,8 +330,10 @@ function editExpression(tree) {
 
 function isDraftNode(node) {
   return node && typeof node.id === "string" && typeof node.enabled === "boolean"
-    && Object.hasOwn(fields, node.field) && Object.hasOwn(fields[node.field].operators, node.operator)
+    && typeof node.field === "string" && node.field
+    && Object.hasOwn(operatorsFor(node.field), node.operator)
     && typeof node.value === "string" && (node.end === undefined || typeof node.end === "string")
+    && (node.case_sensitive === undefined || typeof node.case_sensitive === "boolean")
     && Array.isArray(node.children) && node.children.every(isDraftNode);
 }
 
@@ -760,6 +762,7 @@ onMounted(async () => {
       :expression="expression"
       :source="filterSource"
       :manage="filterDialog === 'manage'"
+      :parser-fields="logView?.parser_fields ?? []"
       @close="filterDialog = ''"
       @saved="filterSaved"
       @deleted="filterDeleted"
@@ -803,6 +806,7 @@ onMounted(async () => {
             :disabled="!logView || isLoading"
             :searching="isSearching"
             :error="searchError"
+            :parser-fields="logView?.parser_fields ?? []"
             @update:model-value="editExpression"
             @apply="applySearch"
             @clear="clearSearch()"

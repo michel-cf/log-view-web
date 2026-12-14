@@ -17,6 +17,13 @@ function levelClass(level) {
   return levelClasses[level] ?? "";
 }
 
+function additionalFields(line) {
+  const reserved = new Set(["date_time", "level", "message", "thread", "class_name", "database", "transaction_id"]);
+  return (props.logView?.parser_fields ?? [])
+    .filter((name) => !reserved.has(name) && line.parsed[name] != null)
+    .map((name) => [name, line.parsed[name]]);
+}
+
 const props = defineProps({
   logView: {
     type: Object,
@@ -121,9 +128,12 @@ watch([() => props.visibleLines, autoScroll], () => {
           <template v-if="line.parsed.transaction_id != null">
             <span class="log-field--transaction" title="Transaction ID">txId={{ line.parsed.transaction_id }}</span>
           </template>
-          <span class="log-field--class">{{ line.parsed.class_name }}</span>
-          <template v-if="line.parsed.database !== null">
+          <span v-if="line.parsed.class_name != null" class="log-field--class">{{ line.parsed.class_name }}</span>
+          <template v-if="line.parsed.database != null">
             <span> (</span><span class="log-field--database">{{ line.parsed.database }}</span><span>)</span>
+          </template>
+          <template v-for="[name, value] in additionalFields(line)" :key="name">
+            <span> </span><span class="log-field--custom">{{ name }}={{ value }}</span>
           </template>
           <span> - </span>
           <span>{{ line.parsed.message }}</span>

@@ -1,17 +1,37 @@
-export const fields = {
+export const baseFields = {
   date_time: {
     label: "Date-time",
     operators: { equals: "Equals", after: "On or after", before: "On or before", between: "Between" },
   },
-  thread: { label: "Thread", operators: { equals: "Equals", contains: "Contains" } },
   level: { label: "Log level", operators: { equals: "Equals" } },
-  class_name: { label: "Class", operators: { equals: "Equals", contains: "Contains" } },
-  transaction_id: { label: "Transaction ID", operators: { equals: "Equals", contains: "Contains" } },
   message: {
     label: "Message",
-    operators: { contains: "Contains", wildcard: "Wildcard", regex: "Regular expression" },
+    operators: { equals: "Equals", contains: "Contains", wildcard: "Wildcard", regex: "Regular expression" },
   },
 };
+const customOperators = {
+  equals: "Equals", contains: "Contains", wildcard: "Wildcard", regex: "Regular expression",
+};
+const knownLabels = {
+  thread: "Thread",
+  class_name: "Class",
+  database: "Database",
+  transaction_id: "Transaction ID",
+};
+
+export function fieldDefinitions(parserFields = [], selectedField = "") {
+  const definitions = { ...baseFields };
+  for (const name of [...parserFields, selectedField]) {
+    if (name && !Object.hasOwn(definitions, name)) {
+      definitions[name] = { label: knownLabels[name] ?? name, operators: customOperators };
+    }
+  }
+  return definitions;
+}
+
+export function operatorsFor(field) {
+  return baseFields[field]?.operators ?? customOperators;
+}
 
 let nextConditionId = 0;
 
@@ -23,6 +43,7 @@ export function newCondition() {
     field: "message",
     operator: "contains",
     value: "",
+    case_sensitive: true,
     children: [],
   };
 }
@@ -58,7 +79,7 @@ function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function wildcardPattern(value) {
+function wildcardPattern(value, caseSensitive) {
   let pattern = "";
   const characters = [...value];
   for (let index = 0; index < characters.length; index += 1) {
@@ -74,15 +95,20 @@ function wildcardPattern(value) {
     }
   }
   // Unlike $, this end assertion cannot match before a final line break.
-  return new RegExp(`^${pattern}(?![\\s\\S])`, "u");
+  return new RegExp(`^${pattern}(?![\\s\\S])`, caseSensitive ? "u" : "iu");
 }
 
 function compileCondition(condition) {
   const { field, operator, value, end } = condition;
-  if (!Object.hasOwn(fields, field) || !Object.hasOwn(fields[field].operators, operator)) {
+  const operators = operatorsFor(field);
+  if (typeof field !== "string" || field === "" || !Object.hasOwn(operators, operator)) {
     throw new Error("Select a supported field and operator.");
   }
   if (typeof value !== "string") throw new Error("Enter a text value.");
+  if (condition.case_sensitive !== undefined && typeof condition.case_sensitive !== "boolean") {
+    throw new Error("Case-sensitive matching must be enabled or disabled.");
+  }
+  const caseSensitive = condition.case_sensitive !== false;
 
   let matches;
   if (field === "date_time") {
@@ -104,17 +130,20 @@ function compileCondition(condition) {
     if (value === "") throw new Error("Enter a non-empty regular expression.");
     let pattern;
     try {
-      pattern = new RegExp(value);
+      pattern = new RegExp(value, caseSensitive ? "" : "i");
     } catch (error) {
       if (!(error instanceof SyntaxError)) throw error;
       throw new Error(`Invalid regular expression: ${error.message}`);
     }
     matches = (text) => pattern.test(text);
   } else if (operator === "wildcard") {
-    const pattern = wildcardPattern(value);
+    const pattern = wildcardPattern(value, caseSensitive);
     matches = (text) => pattern.test(text);
   } else {
-    matches = operator === "equals" ? (text) => text === value : (text) => text.includes(value);
+    const expected = caseSensitive ? value : value.toLowerCase();
+    matches = operator === "equals"
+      ? (text) => (caseSensitive ? text : text.toLowerCase()) === expected
+      : (text) => (caseSensitive ? text : text.toLowerCase()).includes(expected);
   }
 
   return (line) => {

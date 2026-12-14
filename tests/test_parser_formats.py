@@ -124,7 +124,7 @@ def test_preview_is_normalized_and_does_not_save_or_change_current_view(app):
         {"number": 1, "text": TEXT, "parsed": {
             "date_time": "2026-05-27T13:12:04,014",
             "thread": "worker", "level": "INFO", "class_name": "example.Logger",
-            "message": "hello", "database": None, "transaction_id": None,
+            "message": "hello",
         }, "diagnostic": None},
         {"number": 2, "text": "stack trace", "parsed": None, "diagnostic": None},
     ]
@@ -182,7 +182,6 @@ def test_server_family_uses_custom_definition_and_global_edits(app):
     ({"pattern": "(" * 1000 + "(?P<message>.*)" + ")" * 1000}, "deeply nested"),
     ({"pattern": ""}, "regular expression"),
     ({"pattern": "(?P<thread>.*)"}, "message"),
-    ({"pattern": "(?P<message>.*)(?P<typo>.*)"}, "Unknown capture"),
     ({"pattern": "(?P<message>.*)"}, "date_time"),
     ({"timestamp_format": "%Q"}, "timestamp"),
     ({"timestamp_format": "%Y %Y"}, "timestamp"),
@@ -238,10 +237,27 @@ def test_optional_fields_alternatives_and_invalid_dates():
     }, "custom")
     parsed = parse_log_line("27-May-2026 13:12:04.014123 +0200 | ERROR tx=abc | message", parser)
     assert parsed.date_time == "2026-05-27T13:12:04,014"
-    assert parsed.transaction_id == "abc"
-    assert parsed.thread == ""
-    assert parsed.class_name == ""
+    assert parsed.to_dict()["transaction_id"] == "abc"
+    assert "thread" not in parsed.to_dict()
+    assert "class_name" not in parsed.to_dict()
     assert parse_log_line("31-Feb-2026 13:12:04.014 +0200 | INFO | message", parser) is None
+
+
+def test_arbitrary_named_groups_become_custom_parser_fields():
+    parser = parser_definition({
+        "name": "Custom fields",
+        "timestamp_format": "",
+        "pattern": r"(?P<level>\w+) request=(?P<request_id>\S+) (?P<tenant>\S+) (?P<message>.*)",
+    }, "custom")
+    parsed = parse_log_line("INFO request=ABC-123 north message", parser)
+    assert parser.fields == ("date_time", "level", "message", "request_id", "tenant")
+    assert parsed.to_dict() == {
+        "date_time": "",
+        "level": "INFO",
+        "message": "message",
+        "request_id": "ABC-123",
+        "tenant": "north",
+    }
 
 
 @pytest.mark.parametrize(("timestamp", "expected"), [

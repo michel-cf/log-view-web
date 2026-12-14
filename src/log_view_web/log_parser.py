@@ -1,4 +1,4 @@
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from re import error as PatternError
 
@@ -7,6 +7,10 @@ import regex as re
 
 DEFAULT_FORMAT = "default"
 DEFAULT_TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%S,%f"
+BASE_FIELDS = ("date_time", "level", "message")
+_INTERNAL_FIELDS = {
+    "attached_transaction_id", "attached_class_name", "blank_attached_class_name",
+}
 
 _LINE_START = (
     r"^(?P<date_time>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2},\d{3}) "
@@ -42,6 +46,15 @@ class ParserFormat:
     name: str
     pattern: re.Pattern[str]
     timestamp_format: str = ""
+
+    @property
+    def fields(self) -> tuple[str, ...]:
+        excluded = _INTERNAL_FIELDS if _uses_legacy_transaction_groups(self) else set()
+        custom = (
+            name for name in self.pattern.groupindex
+            if name not in set(BASE_FIELDS) | excluded
+        )
+        return (*BASE_FIELDS, *custom)
 
     def to_dict(self) -> dict[str, str]:
         return {
@@ -88,14 +101,6 @@ def parser_definition(value: object, format_id: str) -> ParserFormat:
         raise ValueError("The parser regular expression is too deeply nested. Simplify the pattern.") from error
     except re.error as error:
         raise ValueError(f"Invalid parser regular expression: {error}") from error
-    supported = {
-        "date_time", "thread", "level", "class_name", "database", "message",
-        "transaction_id", "attached_transaction_id", "attached_class_name",
-        "blank_attached_class_name",
-    }
-    unknown = set(compiled.groupindex) - supported
-    if unknown:
-        raise ValueError(f"Unknown capture groups: {', '.join(sorted(unknown))}.")
     if "message" not in compiled.groupindex:
         raise ValueError("The pattern must include a named message group: (?P<message>...).")
     if timestamp_format:
@@ -120,15 +125,26 @@ def resolve_parser(parser_format: str | ParserFormat) -> ParserFormat:
 @dataclass(frozen=True, slots=True)
 class ParsedLogLine:
     date_time: str
-    thread: str
     level: str
-    class_name: str
-    database: str | None
     message: str
-    transaction_id: str | None = None
+    fields: dict[str, str | None]
 
     def to_dict(self) -> dict[str, str | None]:
-        return asdict(self)
+        return {
+            "date_time": self.date_time,
+            "level": self.level,
+            "message": self.message,
+            **self.fields,
+        }
+
+
+def _uses_legacy_transaction_groups(parser: ParserFormat) -> bool:
+    groups = set(parser.pattern.groupindex)
+    return (
+        parser.id == "with_transaction_id"
+        and _INTERNAL_FIELDS <= groups
+        and {"thread", "transaction_id", "class_name"} <= groups
+    )
 
 
 def parse_log_line(
@@ -168,25 +184,30 @@ def parse_log_line_with_diagnostic(
             f"T{timestamp.hour:02d}:{timestamp.minute:02d}:{timestamp.second:02d},"
             f"{timestamp.microsecond // 1000:03d}"
         )
+    custom_fields = {
+        name: value for name, value in fields.items() if name not in BASE_FIELDS
+    }
+    if _uses_legacy_transaction_groups(parser):
+        custom_fields["class_name"] = (
+            fields.get("class_name")
+            or fields.get("attached_class_name")
+            or fields.get("blank_attached_class_name")
+            or ""
+        )
+        custom_fields["transaction_id"] = (
+            fields["attached_transaction_id"]
+            if fields.get("attached_transaction_id") is not None
+            else "" if fields.get("blank_attached_class_name") is not None
+            else fields.get("transaction_id")
+        )
+        for name in _INTERNAL_FIELDS:
+            custom_fields.pop(name, None)
     return (
         ParsedLogLine(
             date_time=date_time,
-            thread=fields.get("thread") or "",
             level=fields.get("level") or "",
-            class_name=(
-                fields.get("class_name")
-                or fields.get("attached_class_name")
-                or fields.get("blank_attached_class_name")
-                or ""
-            ),
-            database=fields.get("database"),
             message=fields["message"],
-            transaction_id=(
-                fields["attached_transaction_id"]
-                if fields.get("attached_transaction_id") is not None
-                else "" if fields.get("blank_attached_class_name") is not None
-                else fields.get("transaction_id")
-            ),
+            fields=custom_fields,
         ),
         None,
         suggested_timestamp_format if not parser.timestamp_format else None,

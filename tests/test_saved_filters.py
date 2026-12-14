@@ -134,6 +134,20 @@ def test_invalid_nodes_and_duplicate_names_do_not_overwrite(filters_app):
     assert client.get("/api/saved-filters").json["filters"] == [saved]
 
 
+def test_custom_fields_and_case_insensitive_matching_are_persisted(filters_app):
+    payload = definition("Custom")
+    node = payload["expression"]["children"][0]
+    node.update({
+        "field": "request_id",
+        "operator": "regex",
+        "value": "^abc",
+        "case_sensitive": False,
+    })
+    response = filters_app[0].test_client().post("/api/saved-filters", json=payload)
+    assert response.status_code == 201
+    assert response.json["expression"]["children"][0]["case_sensitive"] is False
+
+
 def test_database_errors_are_explicit(filters_app):
     app, _ = filters_app
     store = app.extensions["settings_store"]

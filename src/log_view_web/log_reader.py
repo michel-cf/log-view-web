@@ -62,7 +62,13 @@ def read_log_path(
         update = reader.read(path)
         assert update is not None
         return LogView(
-            str(path), update.lines, update.truncated, update.total_lines, reader.parser.id, line_limit,
+            filename=str(path),
+            lines=update.lines,
+            truncated=update.truncated,
+            total_lines=update.total_lines,
+            parser_format=reader.parser.id,
+            line_buffer_size=line_limit,
+            parser_fields=reader.parser.fields,
         )
     with path.open("rb") as stream:
         return read_log_file(stream, str(path), parser_format=parser_format, line_limit=line_limit)
@@ -141,6 +147,7 @@ class LogView:
     total_lines: int
     parser_format: str = DEFAULT_FORMAT
     line_buffer_size: int = LINE_BUFFER_SIZE
+    parser_fields: tuple[str, ...] = ()
 
     def to_dict(self) -> dict[str, object]:
         return {
@@ -150,6 +157,7 @@ class LogView:
             "total_lines": self.total_lines,
             "parser_format": self.parser_format,
             "line_buffer_size": self.line_buffer_size,
+            "parser_fields": list(self.parser_fields),
         }
 
 
@@ -295,6 +303,7 @@ def read_log(
         total_lines=total_lines,
         parser_format=parser.id,
         line_buffer_size=line_limit,
+        parser_fields=parser.fields,
     )
 
 
@@ -333,4 +342,5 @@ def read_remote_log(
         total_lines=total_lines,
         parser_format=parser.id,
         line_buffer_size=line_limit,
+        parser_fields=parser.fields,
     )

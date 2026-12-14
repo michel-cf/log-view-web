@@ -21,6 +21,7 @@ const props = defineProps({
   searching: { type: Boolean, required: true },
   error: { type: String, default: "" },
   editorOnly: { type: Boolean, default: false },
+  parserFields: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["update:modelValue", "apply", "clear"]);
 const invalid = computed(() => Boolean(validationError(props.modelValue)));
@@ -75,6 +76,7 @@ function move(direction) {
           v-for="node in modelValue.children"
           :key="node.id"
           :node="node"
+          :parser-fields="parserFields"
           :selected-id="selectedId"
           @select="selectedId = $event"
           @toggle="toggle"
@@ -97,6 +99,7 @@ function move(direction) {
       <FilterCondition
         :model-value="selected"
         :removable="false"
+        :parser-fields="parserFields"
         @update:model-value="emit('update:modelValue', updateFilter(modelValue, selectedId, $event))"
       />
     </section>

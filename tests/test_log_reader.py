@@ -93,6 +93,6 @@ def test_alternative_parser_preserves_bom_buffer_and_line_counts():
     assert view.truncated is True
     assert [line.number for line in view.lines] == [1, 2]
     assert view.lines[0].text == text
-    assert view.lines[0].parsed.database is None
+    assert "database" not in view.lines[0].parsed.to_dict()
     assert view.lines[0].parsed.message == "\tmessage"
     assert view.lines[1].parsed is None

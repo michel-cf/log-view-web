@@ -12,11 +12,13 @@ def test_parses_supported_log_line():
 
     assert parse_log_line(text) == ParsedLogLine(
         date_time="2026-12-01T04:55:01,238",
-        thread="http-nio-8080-exec-38",
         level="INFO",
-        class_name="be.graco.portal.service.dao.emailer.EmailerDaoImpl",
-        database="Applications",
         message="Send message",
+        fields={
+            "thread": "http-nio-8080-exec-38",
+            "class_name": "be.graco.portal.service.dao.emailer.EmailerDaoImpl",
+            "database": "Applications",
+        },
     )
 
 
@@ -58,17 +60,15 @@ def test_alternative_format_preserves_sample_structure(level, class_name, messag
     assert parse_log_line(text) is None
     assert parse_log_line(text, "without_database") == ParsedLogLine(
         date_time="2026-04-10T15:31:35,693",
-        thread="obsidian-job-runner-1",
         level=level.strip(),
-        class_name=class_name,
-        database=None,
         message=message,
+        fields={"thread": "obsidian-job-runner-1", "class_name": class_name},
     )
 
 
 def test_formats_are_explicit_and_default_empty_database_is_preserved():
     text = "2026-04-10T15:31:35,693 [worker] INFO example.Logger () - message"
-    assert parse_log_line(text).database == ""
+    assert parse_log_line(text).to_dict()["database"] == ""
     assert parse_log_line(text, "without_database") is None
     assert parse_log_line("    at example.Logger.run(Logger.java:1)", "without_database") is None
     assert parse_log_line("invalid timestamp [worker] INFO example.Logger - message", "without_database") is None

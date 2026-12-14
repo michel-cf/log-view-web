@@ -41,7 +41,7 @@ def test_compressed_files_preserve_reader_contract(tmp_path, name, compress):
     assert view.truncated is False
     assert [line.number for line in view.lines] == [1, 2]
     assert view.lines[0].text == LINE
-    assert view.lines[0].parsed.database is None
+    assert "database" not in view.lines[0].parsed.to_dict()
     assert view.lines[0].parsed.message == "\tmessage"
     assert view.lines[1].parsed is None
     assert list(tmp_path.iterdir()) == [path]

@@ -1,14 +1,12 @@
 import json
 
 
-OPERATORS = {
+BASE_OPERATORS = {
     "date_time": {"equals", "after", "before", "between"},
-    "thread": {"equals", "contains"},
     "level": {"equals"},
-    "class_name": {"equals", "contains"},
-    "transaction_id": {"equals", "contains"},
-    "message": {"contains", "wildcard", "regex"},
+    "message": {"equals", "contains", "wildcard", "regex"},
 }
+CUSTOM_OPERATORS = {"equals", "contains", "wildcard", "regex"}
 
 
 def validate_tree(tree: object) -> str:
@@ -22,7 +20,7 @@ def validate_tree(tree: object) -> str:
             raise ValueError("Filter trees must have children arrays and at most 32 levels.")
         for node in nodes:
             if not isinstance(node, dict) or set(node) - {
-                "id", "enabled", "field", "operator", "value", "end", "children",
+                "id", "enabled", "field", "operator", "value", "end", "case_sensitive", "children",
             }:
                 raise ValueError("Invalid filter node.")
             identifier = node.get("id")
@@ -31,9 +29,11 @@ def validate_tree(tree: object) -> str:
             if (
                 not isinstance(identifier, str) or not identifier or len(identifier) > 100
                 or identifier in ids or len(ids) >= 1000
-                or not isinstance(field, str) or field not in OPERATORS
-                or not isinstance(operator, str) or operator not in OPERATORS[field]
+                or not isinstance(field, str) or not field or len(field) > 100
+                or not isinstance(operator, str)
+                or operator not in BASE_OPERATORS.get(field, CUSTOM_OPERATORS)
                 or not isinstance(node.get("enabled"), bool)
+                or ("case_sensitive" in node and not isinstance(node["case_sensitive"], bool))
                 or not isinstance(node.get("value"), str) or len(node["value"]) > 10000
                 or ("end" in node and not isinstance(node["end"], str))
                 or (operator == "between" and "end" not in node)

@@ -23,6 +23,7 @@ def test_upload_returns_api_contract(client):
         "filename": "application.log",
         "filter_context": {"file": {"kind": "upload", "key": "application.log"}, "family": None},
         "parser_format": "default",
+        "parser_fields": ["date_time", "level", "message", "thread", "class_name", "database"],
         "line_buffer_size": 10000,
         "lines": [
             {"number": 1, "text": "first line", "parsed": None},
@@ -72,7 +73,6 @@ def test_upload_includes_parsed_fields(client):
         "level": "WARN",
         "class_name": "example.Service",
         "database": "Applications",
-        "transaction_id": None,
         "message": "Slow response",
     }
 

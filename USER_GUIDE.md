@@ -264,13 +264,12 @@ Settings are persisted in SQLite and automatically restored whenever that file (
 1. Click **Configuration** in the top navigation bar.
 2. In the **Parser formats** tab, click **New parser** (or **Clone parser** from an existing one).
 3. Specify a unique **Parser name**.
-4. Define a regular expression with Python-style named capture groups. The `(?P<message>.*)` group is required. Optional groups include:
+4. Define a regular expression with Python-style named capture groups. The `(?P<message>.*)` group is required. The standard fields are:
    - `(?P<date_time>...)`
-   - `(?P<thread>...)`
    - `(?P<level>...)`
-   - `(?P<class_name>...)`
-   - `(?P<database>...)`
-   - `(?P<transaction_id>...)`
+   - `(?P<message>...)`
+   Any other named group becomes a custom field using that group name. For example,
+   `(?P<request_id>...)` adds a `request_id` field that can be displayed and filtered.
 5. Specify a **Timestamp format** using `strptime` directives (e.g. `%Y/%m/%d %H:%M:%S,%f %Z`). Built-in parsers use `%Y-%m-%dT%H:%M:%S,%f`.
 6. Click **Save parser**.
 
@@ -293,15 +292,19 @@ Click **Add filter** above the log view table to open the filter builder.
 Select any parsed field to filter on specific values:
 - **Level:** `Equals` (e.g., `ERROR`, `WARN`).
 - **Date-Time:** `Between`, `After`, `Before` (format: `YYYY-MM-DDTHH:MM:SS,mmm`).
-- **Thread / Class / Database / Transaction ID:** `Equals`, `Contains`, `Starts with`, `Ends with`.
+- **Custom parser fields:** `Equals`, `Contains`, `Wildcard`, `Regular expression`.
 
 ### Message Search Modes
 
-When filtering the **Message** field, choose one of three search modes:
+When filtering the **Message** field or a custom parser field, choose from:
 
-1. **Contains:** Exact literal substring matching (e.g., `Connection reset`).
-2. **Wildcard:** Pattern matching using `*` (zero or more characters) and `?` (single character) (e.g., `*timeout*` or `user_?`).
-3. **Regular expression:** JavaScript-compatible regular expression (e.g., `(NullPointer|IllegalArgument)Exception`).
+1. **Equals:** Exact whole-field matching.
+2. **Contains:** Literal substring matching (e.g., `Connection reset`).
+3. **Wildcard:** Whole-field pattern matching using `*` (zero or more characters) and `?` (single character) (e.g., `*timeout*` or `user_?`).
+4. **Regular expression:** JavaScript-compatible regular expression (e.g., `(NullPointer|IllegalArgument)Exception`).
+
+Clear **Case sensitive** to match text without regard to letter case. Existing and newly created filters
+remain case-sensitive by default.
 
 > **Note:** Message searches evaluate both parsed log entries and unparsed plain-text lines.
 

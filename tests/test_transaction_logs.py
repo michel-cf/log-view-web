@@ -49,7 +49,6 @@ def test_parses_transaction_samples(text, level, date_time, message):
         "thread": "main",
         "level": level,
         "class_name": CLASS_NAME,
-        "database": None,
         "transaction_id": TRANSACTION_ID,
         "message": message,
     }
@@ -62,7 +61,7 @@ def test_parses_transaction_samples(text, level, date_time, message):
 def test_transaction_values_are_preserved(transaction_id, message):
     text = f"2026-05-29T11:07:53,483 [main] INFO txId={transaction_id} example.Logger - {message}"
     parsed = parse_log_line(text, "with_transaction_id")
-    assert parsed.transaction_id == transaction_id
+    assert parsed.to_dict()["transaction_id"] == transaction_id
     assert parsed.message == message
 
 
@@ -70,10 +69,10 @@ def test_parses_compact_uuid_and_class_without_separating_whitespace():
     parsed = parse_log_line(COMPACT_LINE, "with_transaction_id")
     assert parsed is not None
     assert parsed.level == "INFO"
-    assert parsed.transaction_id == TRANSACTION_ID
-    assert parsed.class_name == CLASS_NAME
+    assert parsed.to_dict()["transaction_id"] == TRANSACTION_ID
+    assert parsed.to_dict()["class_name"] == CLASS_NAME
     assert parsed.message == "REST request end: status=200"
-    assert parsed.to_dict()["database"] is None
+    assert "database" not in parsed.to_dict()
 
 
 def test_parses_blank_transaction_id_as_empty_string():
@@ -83,8 +82,8 @@ def test_parses_blank_transaction_id_as_empty_string():
     ]:
         parsed = parse_log_line(text, "with_transaction_id")
         assert parsed is not None
-        assert parsed.transaction_id == ""
-        assert parsed.class_name == (
+        assert parsed.to_dict()["transaction_id"] == ""
+        assert parsed.to_dict()["class_name"] == (
             "org.springframework.test.context.support.DefaultTestContextBootstrapper"
         )
         assert parsed.message == message
@@ -105,11 +104,11 @@ def test_transaction_format_rejects_malformed_fields(text):
     ("default", "(db) - message txId=abc"),
     ("without_database", "- message txId=abc"),
 ])
-def test_existing_formats_have_null_transaction_id(parser_format, suffix):
+def test_existing_formats_do_not_add_transaction_id(parser_format, suffix):
     parsed = parse_log_line(
         f"2026-05-29T11:07:53,483 [main] INFO {CLASS_NAME} {suffix}", parser_format,
     )
-    assert parsed.to_dict()["transaction_id"] is None
+    assert "transaction_id" not in parsed.to_dict()
     assert parsed.message == "message txId=abc"
 
 
@@ -121,7 +120,7 @@ def test_reader_preserves_transaction_text_bom_and_buffer_contract():
     assert view.truncated is True
     assert [line.number for line in view.lines] == [1, 2]
     assert [line.text for line in view.lines] == [START_LINE, ERROR_LINE]
-    assert all(line.parsed.transaction_id == TRANSACTION_ID for line in view.lines)
+    assert all(line.parsed.to_dict()["transaction_id"] == TRANSACTION_ID for line in view.lines)
 
 
 def test_upload_transaction_format_persists_after_restart():

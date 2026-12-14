@@ -141,6 +141,10 @@ test("date range validation, literal/regex/wildcard modes, and unmatched lines",
   await setCondition(row, "message", "contains", "*timeout*");
   await apply(page);
   await expect(page.locator(".log-line")).toHaveCount(0);
+  await row.getByLabel("Value").fill("REQUEST TIMEOUT");
+  await row.getByLabel("Case sensitive").uncheck();
+  await apply(page);
+  await expect(page.locator(".log-line__number")).toHaveText(["1"]);
 });
 
 test("OR siblings can be cloned, disabled, indented, moved out, and keyboard-applied", async ({ page }) => {

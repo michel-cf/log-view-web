@@ -201,8 +201,8 @@ onBeforeUnmount(() => {
           <textarea id="parser-pattern" v-model="pattern" required maxlength="10000" rows="5" spellcheck="false" />
           <p class="filter-help">
             Matches the entire line. Use Python-style named groups: <code>(?P&lt;message&gt;.*)</code>
-            is required. Optional fields: <code>date_time</code>, <code>thread</code>,
-            <code>level</code>, <code>class_name</code>, <code>database</code>, <code>transaction_id</code>.
+            is required. <code>date_time</code>, <code>level</code>, and <code>message</code> are
+            standard fields. Give any other named group the field name you want to display and filter.
             Use regex literals, alternatives, optional groups and inline flags such as <code>(?i)</code>
             for other layouts. Lines that do not match remain plain text.
           </p>

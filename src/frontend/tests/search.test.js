@@ -182,6 +182,24 @@ test("regex searches substrings with anchors, alternation and explicit validatio
   assert.match(validationError(condition("message", "regex", "")), /non-empty/);
 });
 
+test("custom fields support message operators and optional case-insensitive matching", () => {
+  const entry = line("hello", { request_id: "AbC-123" });
+  for (const [operator, value, expected] of [
+    ["equals", "abc-123", true],
+    ["contains", "C-1", true],
+    ["wildcard", "abc-*", true],
+    ["regex", "^abc-\\d+$", true],
+  ]) {
+    assert.equal(matches(entry, {
+      ...condition("request_id", operator, value),
+      case_sensitive: false,
+    }), expected);
+  }
+  assert.equal(matches(entry, condition("request_id", "contains", "abc")), false);
+  assert.equal(matches(entry, { ...condition("message", "equals", "HELLO"), case_sensitive: false }), true);
+  assert.equal(matches(line("hello"), condition("request_id", "equals", "")), false);
+});
+
 test("message searches unparsed original text, but not other fields of parsed lines", () => {
   const unparsed = { number: 9, text: "    at worker-1 timeout", parsed: null };
   assert.equal(matches(unparsed, condition("message", "contains", "worker-1")), true);
@@ -307,8 +325,10 @@ test("filtering preserves source objects, metadata, numbers, and buffer boundari
 });
 
 test("unsupported conditions and group operators report validation errors", () => {
-  assert.match(validationError(condition("database", "equals", "Applications")), /supported/);
+  assert.equal(validationError(condition("database", "equals", "Applications")), "");
+  assert.match(validationError(condition("", "equals", "Applications")), /supported/);
   assert.match(validationError(condition("level", "contains", "ERR")), /supported/);
   assert.match(validationError(condition("message", "contains", null)), /text value/);
+  assert.match(validationError({ ...condition("message", "contains", "x"), case_sensitive: "no" }), /enabled/);
   assert.match(validationError(group("XOR")), /AND or OR/);
 });

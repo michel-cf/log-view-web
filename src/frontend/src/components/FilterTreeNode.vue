@@ -5,6 +5,7 @@ defineProps({
   node: { type: Object, required: true },
   selectedId: { type: String, default: null },
   level: { type: Number, default: 1 },
+  parserFields: { type: Array, default: () => [] },
 });
 const emit = defineEmits(["select", "toggle"]);
 </script>
@@ -23,7 +24,7 @@ const emit = defineEmits(["select", "toggle"]);
         class="filter-tree__enabled"
         type="checkbox"
         :checked="node.enabled !== false"
-        :aria-label="`${node.enabled === false ? 'Enable' : 'Disable'} ${filterSummary(node)}`"
+        :aria-label="`${node.enabled === false ? 'Enable' : 'Disable'} ${filterSummary(node, parserFields)}`"
         @change="emit('toggle', node.id)"
       >
       <button
@@ -32,7 +33,7 @@ const emit = defineEmits(["select", "toggle"]);
         :class="{ 'filter-tree__label--disabled': node.enabled === false }"
         @click="emit('select', node.id)"
       >
-        {{ filterSummary(node) }}
+        {{ filterSummary(node, parserFields) }}
       </button>
     </div>
     <ul v-if="node.children?.length" class="filter-tree__children" role="group">
@@ -42,6 +43,7 @@ const emit = defineEmits(["select", "toggle"]);
         :node="child"
         :selected-id="selectedId"
         :level="level + 1"
+        :parser-fields="parserFields"
         @select="emit('select', $event)"
         @toggle="emit('toggle', $event)"
       />

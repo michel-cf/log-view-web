@@ -1,4 +1,4 @@
-import { fields, newCondition } from "./search.js";
+import { fieldDefinitions, newCondition } from "./search.js";
 
 function clone(value) {
   return structuredClone(value);
@@ -124,7 +124,8 @@ export function availableMoves(expression, id) {
   };
 }
 
-export function filterSummary(node) {
+export function filterSummary(node, parserFields = []) {
+  const fields = fieldDefinitions(parserFields, node.field);
   const field = fields[node.field]?.label ?? "Unknown field";
   const operator = fields[node.field]?.operators[node.operator] ?? "Unknown operator";
   const value = node.operator === "between"
